@@ -88,19 +88,19 @@ body.glass .logo{background:none;color:#ffd77a;-webkit-text-fill-color:#ffd77a}
 body.glass .card[style*="margin-top:40px"]{margin-top:54vh!important}
 
 /* per-screen photo (sample). 7 portraits for 11 screens: projects/publish/admin reuse a photo */
-body.glass[data-pg=login]{--photo:url(bg_2bed7171.jpg)}
-body.glass[data-pg=home]{--photo:url(bg_7918a59c.jpg)}
-body.glass[data-pg=image]{--photo:url(bg_3294d256.jpg)}
-body.glass[data-pg=script]{--photo:url(bg_20cfe2b1.jpg)}
-body.glass[data-pg=video]{--photo:url(bg_282312bb.jpg)}
-body.glass[data-pg=audio]{--photo:url(bg_9d68edcc.jpg)}
-body.glass[data-pg=editor]{--photo:url(bg_a25f392d.jpg)}
-body.glass[data-pg=remix]{--photo:url(bg_9d68edcc.jpg)}
-body.glass[data-pg=projects]{--photo:url(bg_2bed7171.jpg)}
+body.glass[data-pg=login]{--photo:url(85-bg_2bed7171.jpg)}
+body.glass[data-pg=home]{--photo:url(77-bg_7918a59c.jpg)}
+body.glass[data-pg=image]{--photo:url(76-bg_3294d256.jpg)}
+body.glass[data-pg=script]{--photo:url(67-bg_20cfe2b1.jpg)}
+body.glass[data-pg=video]{--photo:url(68-bg_282312bb.jpg)}
+body.glass[data-pg=audio]{--photo:url(86-bg_9d68edcc.jpg)}
+body.glass[data-pg=editor]{--photo:url(79-bg_a25f392d.jpg)}
+body.glass[data-pg=remix]{--photo:url(86-bg_9d68edcc.jpg)}
+body.glass[data-pg=projects]{--photo:url(85-bg_2bed7171.jpg)}
 body.glass[data-pg=projects]::before{background-position:center bottom}
-body.glass[data-pg=publish]{--photo:url(bg_7918a59c.jpg)}
+body.glass[data-pg=publish]{--photo:url(77-bg_7918a59c.jpg)}
 body.glass[data-pg=publish]::before{background-position:center bottom}
-body.glass[data-pg=admin]{--photo:url(bg_20cfe2b1.jpg)}
+body.glass[data-pg=admin]{--photo:url(67-bg_20cfe2b1.jpg)}
 
 /* richer tiles */
 body.glass .tile{background:linear-gradient(160deg,rgba(255,196,90,.34),rgba(200,70,20,.28));border:1px solid rgba(255,214,140,.6);box-shadow:0 6px 18px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.35);color:#fff;font-weight:700;text-shadow:0 1px 3px rgba(0,0,0,.6)}
