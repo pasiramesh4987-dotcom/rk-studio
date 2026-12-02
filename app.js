@@ -141,7 +141,7 @@ async function cartoonVideo(file,level,say){
       out[i+3]=255}
     x.putImageData(new ImageData(out,W,H),0,0)};
   rec.start(500);try{await v.play()}catch(e){v.muted=true;await v.play()}
-  await new Promise(res=>{const tick=()=>{if(fin)return;draw1();if(say)say(Math.round(v.currentTime)+' / '+Math.round(dur));if(v.ended||v.currentTime>=dur-0.05){fin=true;res();return}
+  await new Promise(res=>{v.onended=()=>{if(!fin){fin=true;res()}};const tick=()=>{if(fin)return;draw1();if(say)say(Math.round(v.currentTime)+' / '+Math.round(dur));if(v.ended||v.currentTime>=dur-0.05){fin=true;res();return}
       (v.requestVideoFrameCallback?v.requestVideoFrameCallback(tick):requestAnimationFrame(tick))};tick()});
   try{v.pause()}catch(e){}
   rec.stop();await stopped;
