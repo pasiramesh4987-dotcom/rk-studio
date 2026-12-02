@@ -66,7 +66,7 @@ export function splitScenes(text,{perScene=2,maxChars=260}={}){
 }
 
 let pdfLoad;
-function loadPdfJs(){if(window.pdfjsLib)return Promise.resolve();return pdfLoad||(pdfLoad=new Promise((ok,no)=>{const s=document.createElement('script');s.src='pdf.min.js';s.onload=ok;s.onerror=()=>no(new Error('PDF_LIB'));document.head.appendChild(s)}))}
+function loadPdfJs(){if(window.pdfjsLib)return Promise.resolve();return pdfLoad||(pdfLoad=new Promise((ok,no)=>{const s=document.createElement('script');s.src='88-pdf.min.js';s.onload=ok;s.onerror=()=>no(new Error('PDF_LIB'));document.head.appendChild(s)}))}
 export async function pdfText(buf){
   await loadPdfJs();pdfjsLib.GlobalWorkerOptions.workerSrc='pdf.worker.min.js';
   const doc=await pdfjsLib.getDocument({data:new Uint8Array(buf)}).promise;let out=[];
