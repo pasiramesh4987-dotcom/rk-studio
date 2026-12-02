@@ -90,7 +90,7 @@ body.glass .card[style*="margin-top:40px"]{margin-top:54vh!important}
 /* per-screen photo (sample). 7 portraits for 11 screens: projects/publish/admin reuse a photo */
 body.glass[data-pg=login]{--photo:url(85-bg_2bed7171.jpg)}
 body.glass[data-pg=home]{--photo:url(77-bg_7918a59c.jpg)}
-body.glass[data-pg=image]{--photo:url(76-bg_3294d256.jpg)}
+body.glass[data-pg=image]{--photo:url(85-bg_2bed7171.jpg)}
 body.glass[data-pg=script]{--photo:url(67-bg_20cfe2b1.jpg)}
 body.glass[data-pg=video]{--photo:url(68-bg_282312bb.jpg)}
 body.glass[data-pg=audio]{--photo:url(86-bg_9d68edcc.jpg)}
@@ -132,7 +132,7 @@ body.glass h1,body.glass h2,body.glass .card,body.glass .tile,body.glass .lim,bo
 @media(min-width:900px){body.glass::before{background-size:auto 100%;background-position:right top;background-color:#150c07;-webkit-mask-image:linear-gradient(90deg,transparent 28%,#000 62%);mask-image:linear-gradient(90deg,transparent 28%,#000 62%)}}
 body.glass[data-pg=login]{--phs:100%;--php:12%;--phy:top}
 body.glass[data-pg=home]{--phs:100%;--php:9%;--phy:top}
-body.glass[data-pg=image]{--phs:100%;--php:0%;--phy:top}
+body.glass[data-pg=image]{--phs:100%;--php:12%;--phy:top}
 body.glass[data-pg=script]{--phs:130%;--php:41%;--phy:bottom}
 body.glass[data-pg=video]{--phs:100%;--php:14%;--phy:top}
 body.glass[data-pg=audio]{--phs:100%;--php:18%;--phy:top}
