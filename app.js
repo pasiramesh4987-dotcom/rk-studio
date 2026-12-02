@@ -73,7 +73,7 @@ const A={
  async stadd(){const t=document.getElementById('stt').value,h=parseInt(document.getElementById('sth').value),v=parseInt(document.getElementById('stv').value);if(!(h>=0&&h<=23)||!(v>=0)){toast(T('Enter hour 0-23 and views','घंटा 0-23 और व्यूज़ डालें'));return}S.stats=[...(S.stats||[]),{type:t,hour:h,views:v}];await db.setSetting('poststats',S.stats);draw()},
  async stdel(el){S.stats.splice(+el.dataset.i,1);await db.setSetting('poststats',S.stats);draw()},
  kmake(){const id=document.getElementById('kp').value;S.kpid=id;const p=projects.find(x=>x.id==id);if(!p){toast(T('Choose a project first','पहले प्रोजेक्ट चुनें'));return}try{S.pack=uploadPack(p,S.stats)}catch(e){S.pack=null;toast(T('This project has no script. Add it on the Script screen first.','इस प्रोजेक्ट में स्क्रिप्ट नहीं है। पहले स्क्रिप्ट स्क्रीन पर डालें।'))}draw()},
- async kthumb(){const c=document.getElementById('kc');const blob=await makeThumb(c,document.getElementById('k5').value,'bg_7918a59c.jpg');S.thumb=blob},
+ async kthumb(){const c=document.getElementById('kc');const blob=await makeThumb(c,document.getElementById('k5').value,'77-bg_7918a59c.jpg');S.thumb=blob},
  kthumbdl(){if(!S.thumb){toast(T('Make the thumbnail first','पहले थंबनेल बनाएँ'));return}const a=document.createElement('a');a.href=URL.createObjectURL(S.thumb);a.download='thumbnail.png';document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),500)},
  kcur(){const g=i=>document.getElementById(i).value;return {...S.pack,title:g('k1'),description:g('k2'),hashtags:g('k3').split(/\s+/).filter(Boolean),caption:g('k4'),thumbText:g('k5')}},
  kdl(){dl('upload-pack.txt',packToText(A.kcur()),'text/plain')},
