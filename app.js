@@ -126,7 +126,7 @@ async function cartoonVideo(file,level,say){
   const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});
   const dur=Math.min(isFinite(v.duration)?v.duration:60,60);const lv=level==='strong'?4:level==='soft'?8:6,step=256/lv,th=level==='strong'?45:level==='soft'?90:65;
   const stream=c.captureStream(24);
-  try{const AC=window.AudioContext||window.webkitAudioContext;const ac=new AC();try{await ac.resume()}catch(e){}if(ac.state!=='running')throw 0;const src=ac.createMediaElementSource(v);const dest=ac.createMediaStreamDestination();src.connect(dest);const t=dest.stream.getAudioTracks()[0];if(t)stream.addTrack(t)}catch(e){}
+  try{const AC=window.AudioContext||window.webkitAudioContext;const ac=new AC();try{await Promise.race([ac.resume(),new Promise(r=>setTimeout(r,400))])}catch(e){}if(ac.state!=='running')throw 0;const src=ac.createMediaElementSource(v);const dest=ac.createMediaStreamDestination();src.connect(dest);const t=dest.stream.getAudioTracks()[0];if(t)stream.addTrack(t)}catch(e){}
   const mt=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
   if(!mt)throw new Error('VID_FAIL');
   const rec=new MediaRecorder(stream,{mimeType:mt,videoBitsPerSecond:2500000});const chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
