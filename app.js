@@ -1,6 +1,6 @@
 import {T,NAV,pages,chips,tag,lim,setLang} from './design.js';
 import * as db from './db.js';
-import {extractText,splitScenes,pollImage,hfImage} from './script.js';
+import {extractText,splitScenes,pollImage,hfImage,hordeImage} from './script.js';
 import {makeHooks,makePublish} from './publish.js';
 import {makeVideo,sceneSeconds,hfClip} from './video.js';
 import {dailyPlan,bestHour,uploadPack,packToText,makeThumb} from './plan.js';
@@ -24,7 +24,7 @@ image:()=>{const sc=S.scenes||[],opts=projects.filter(p=>!p.trashed);
 <label class="lim mt" style="display:block">${T('Scenes from','सीन कहाँ से')}</label><select id="ip"><option value="">${T('Scenes made on Script screen','स्क्रिप्ट स्क्रीन पर बने सीन')} (${sc.length})</option>${opts.map(p=>`<option value="${p.id}" ${S.iPid==p.id?'selected':''}>${esc(p.name)} (${p.scenes.length})</option>`).join('')}</select>
 <label class="lim mt" style="display:block">${T('Shape','आकार')}</label><select id="ir"><option value="16:9" ${S.iRatio!='9:16'?'selected':''}>16:9 ${T('YouTube','YouTube')}</option><option value="9:16" ${S.iRatio=='9:16'?'selected':''}>9:16 ${T('Shorts / Reels','शॉर्ट्स / रील्स')}</option></select>
 <label class="lim mt" style="display:block">${T('Style words (added to every scene)','स्टाइल शब्द (हर सीन में जुड़ेंगे)')}</label><input id="isty" value="${esc(S.iSty||'devotional, cinematic, warm light, detailed')}">
-<label class="lim mt" style="display:block">${T('Image maker','इमेज बनाने का तरीका')}</label><select id="iprov"><option value="hf" ${S.iProv!='pol'?'selected':''}>Hugging Face (${T('no logo','बिना लोगो')})</option><option value="pol" ${S.iProv=='pol'?'selected':''}>Pollinations (${T('small logo','छोटा लोगो')})</option></select>
+<label class="lim mt" style="display:block">${T('Image maker','इमेज बनाने का तरीका')}</label><select id="iprov"><option value="hf" ${(S.iProv!='pol'&&S.iProv!='horde')?'selected':''}>Hugging Face (${T('no logo','बिना लोगो')})</option><option value="pol" ${S.iProv=='pol'?'selected':''}>Pollinations (${T('small logo','छोटा लोगो')})</option><option value="horde" ${S.iProv=='horde'?'selected':''}>AI Horde (${T('no account, no logo, slow, small','बिना अकाउंट, बिना लोगो, धीमा, छोटी इमेज')})</option></select>
 <label class="lim mt" style="display:block">${T('Your free Hugging Face token (optional, more free limit)','आपका फ्री Hugging Face टोकन (चाहें तो, ज़्यादा फ्री सीमा)')}</label><input id="hit" type="password" placeholder="hf_..." autocomplete="off"><p class="lim">${T('The token stays only in this open page, never saved.','टोकन सिर्फ इस खुले पेज में रहता है, कहीं सेव नहीं होता।')}</p>
 <button class="btn sec mt" data-act="igload">${T('Load scenes','सीन लोड करो')}</button>
 ${(S.ig||[]).length?`<label class="lim mt" style="display:block">${T('Image prompt for each scene (you can edit, English is better)','हर सीन का इमेज प्रॉम्प्ट (बदल सकते हैं, अंग्रेज़ी बेहतर)')}</label>${S.ig.map((g,i)=>`<label class="lim" style="display:block">${T('Scene ','सीन ')}${i+1}</label><textarea data-ig="${i}" rows="2">${esc(g.prompt)}</textarea>`).join('')}
@@ -141,7 +141,7 @@ const A={
   S.igBusy=true;S.igStop=false;const st=m=>{const e=$('igst');if(e)e.textContent=m};const n=S.ig.length;let made=0;
   try{for(let i=0;i<n;i++){if(S.igStop)break;if(S.ig[i].blob)continue;
     st(T('Scene ','सीन ')+(i+1)+'/'+n+': '+T('making image…','इमेज बन रही है…'));
-    const t0=Date.now();const blob=S.iProv==='pol'?await pollImage(S.ig[i].prompt+', '+(S.iSty||''),S.iRatio,i+1,s=>st(T('Scene ','सीन ')+(i+1)+'/'+n+': '+T('free limit, waiting ','फ्री सीमा, इंतज़ार ')+s+' s')):await hfImage({prompt:S.ig[i].prompt+', '+(S.iSty||''),ratio:S.iRatio,token:S.hfTok,seed:i+1});S.ig[i].secs=((Date.now()-t0)/1000).toFixed(1);
+    const t0=Date.now();const blob=S.iProv==='pol'?await pollImage(S.ig[i].prompt+', '+(S.iSty||''),S.iRatio,i+1,s=>st(T('Scene ','सीन ')+(i+1)+'/'+n+': '+T('free limit, waiting ','फ्री सीमा, इंतज़ार ')+s+' s')):S.iProv==='horde'?await hordeImage(S.ig[i].prompt+', '+(S.iSty||''),S.iRatio,s=>st(T('Scene ','सीन ')+(i+1)+'/'+n+': '+T('waiting in the free queue (s / estimate) ','मुफ़्त कतार में इंतज़ार (सेकंड / अनुमान) ')+s)):await hfImage({prompt:S.ig[i].prompt+', '+(S.iSty||''),ratio:S.iRatio,token:S.hfTok,seed:i+1});S.ig[i].secs=((Date.now()-t0)/1000).toFixed(1);
     S.ig[i].blob=blob;S.ig[i].url=null;made++;const rs=$('igres');if(rs)rs.innerHTML=igGrid();
     if(S.iProv==='pol'&&S.ig.slice(i+1).some(x=>!x.blob)){for(let s=46;s>0&&!S.igStop;s--){st(T('Next image in ','अगली इमेज ')+s+' s ('+T('free limit: 1 per 45 s','फ्री सीमा: 45 सेकंड में 1')+')');await new Promise(o=>setTimeout(o,1000))}}}
    st(S.igStop?T('Stopped','रोका गया'):T('Done. ','पूरा। ')+S.ig.filter(x=>x.blob).length+'/'+n);toast(S.igStop?T('Stopped','रोका गया'):T('Images ready','इमेज तैयार'))}
