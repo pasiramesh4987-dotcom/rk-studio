@@ -75,4 +75,16 @@ export async function pdfText(buf){
     for(const it of tc.items){const yy=Math.round(it.transform[5]);if(y!==null&&Math.abs(yy-y)>3){lines.push(line);line=''}y=yy;line+=it.str}
     lines.push(line);out.push(lines.join('\n'))}
   const t=out.join('\n\n').replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').trim();
-  if(!t)throw new Error('PDF_EMPTY');return t}
+  if(t.replace(/\s/g,'').length>=3)return t;
+  return await ocrPdf(doc)}
+let tessLoad;
+function loadTess(){if(window.Tesseract)return Promise.resolve();return tessLoad||(tessLoad=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=ok;s.onerror=()=>{tessLoad=null;no(new Error('OCR_LIB'))};document.head.appendChild(s)}))}
+async function ocrPdf(doc){
+  const say=m=>{try{window.rkProg&&window.rkProg(m)}catch(e){}};
+  say('स्कैन PDF: अक्षर पहचाने जा रहे हैं… पहली बार थोड़ा समय लगता है');
+  await loadTess();
+  let w;try{w=await Tesseract.createWorker('hin+eng')}catch(e){throw new Error('OCR_LIB')}
+  const n=Math.min(doc.numPages,15);let out=[];
+  try{for(let i=1;i<=n;i++){say('स्कैन पढ़ रहे हैं: पेज '+i+'/'+n);const pg=await doc.getPage(i);const vp=pg.getViewport({scale:2.5});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;const cx=c.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,c.width,c.height);await pg.render({canvasContext:cx,viewport:vp}).promise;const r=await w.recognize(c);out.push(r.data.text)}}catch(e){throw new Error('OCR_FAIL')}finally{try{await w.terminate()}catch(e){}}
+  const t=out.join('\n\n').replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').trim();
+  if(t.replace(/\s/g,'').length<3)throw new Error('PDF_EMPTY');return t}
