@@ -10,7 +10,7 @@ export async function hfClip({prompt,image,seconds,token,onStatus}){
     if(ev.type==='data')out=ev.data;
   }})();
   await Promise.race([_loop,_g]);clearTimeout(_to);
-  let v=out&&out[0]&&out[0].video;if(!v){const res=await c.predict(ep,args);v=res&&res.data&&res.data[0]&&res.data[0].video}if(!v)throw new Error('NO_VIDEO');
+  let v=out&&out[0]&&out[0].video;if(!v){const res=await Promise.race([c.predict(ep,args),new Promise((_,rej)=>setTimeout(()=>rej(new Error('quota: free limit reached or server busy (no answer in 60 s)')),60000))]);v=res&&res.data&&res.data[0]&&res.data[0].video}if(!v)throw new Error('NO_VIDEO');
   const r=await fetch(v.url);const blob=await r.blob();return {blob,url:URL.createObjectURL(blob)};
 }
 
