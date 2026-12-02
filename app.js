@@ -194,6 +194,12 @@ const bmp=await createImageBitmap(new Blob([u],{type:'image/jpeg'}));const W=bmp
 if(ratio==='9:16'){cw=Math.round(H*9/16)}else{ch=Math.round(W*9/16)}
 const c=document.createElement('canvas');c.width=cw;c.height=ch;c.getContext('2d').drawImage(bmp,(W-cw)/2,(H-ch)/2,cw,ch,0,0,cw,ch);
 return await new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error('IMG_NET')),'image/jpeg',0.92))}
+function fileB64(f){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1024/Math.max(im.width,im.height));const w=Math.max(64,Math.round(im.width*k)),h=Math.max(64,Math.round(im.height*k));const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);res(c.toDataURL('image/jpeg',0.88).split(',')[1])};im.onerror=()=>rej(new Error('IMG_FAIL'));im.src=URL.createObjectURL(f)})}
+async function cfEdit(prompt,b64img){let r;try{r=await fetch('https://rk-studio-ai.pasiramesh4987-1cc.workers.dev',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task:'edit',prompt:String(prompt).slice(0,1400),image:b64img})})}catch(e){throw new Error('IMG_NET')}
+let j=null;try{j=await r.json()}catch(e){}
+if(!r.ok||!j||!j.image){const m=String(j&&j.error||'');if(r.status===429||/limit|quota|neuron|capacity/i.test(m))throw new Error('IMG_LIMIT');throw new Error(m||'IMG_NET')}
+const bin=atob(j.image),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+return new Blob([u],{type:'image/jpeg'})}
 async function hfAnime(file,style,say){
   const H='https://spiderreddy-videotoanime.hf.space';
   if(file.size>40e6)throw new Error('BIG');
@@ -238,7 +244,7 @@ const A={
 async i10make(){if(S.i10busy){toast(T('Already working','काम चल रहा है'));return}keepIg();const p=($('i10p')||{value:''}).value.trim();if(!p){toast(T('Describe the image first','पहले इमेज का वर्णन लिखें'));return}
   const st=m=>{const e=$('i10st');if(e)e.textContent=m};const f=$('i10f')&&$('i10f').files[0];const ratio=S.iRatio||'16:9';const prov=S.iProv||'cf';
   S.i10busy=true;try{let blob;
-   if(f){const src=await refB64(f);blob=await hordeImage(p,ratio,s=>st(T('Editing your photo, free queue (s / estimate) ','आपकी फ़ोटो बदल रहे हैं, मुफ़्त कतार (सेकंड / अनुमान) ')+s),src)}
+   if(f){if(prov==='cf'){st(T('Editing your photo…','आपकी फ़ोटो बदल रहे हैं…'));blob=await cfEdit(p,await fileB64(f))}else{const src=await refB64(f);blob=await hordeImage(p,ratio,s=>st(T('Editing your photo, free queue (s / estimate) ','आपकी फ़ोटो बदल रहे हैं, मुफ़्त कतार (सेकंड / अनुमान) ')+s),src)}}
    else if(prov==='pol'){st(T('Making image…','इमेज बन रही है…'));blob=await pollImage(p,ratio,Date.now()%100000,s=>st(T('Free limit, waiting ','फ्री सीमा, इंतज़ार ')+s+' s'))}
    else if(prov==='horde'){blob=await hordeImage(p,ratio,s=>st(T('Free queue (s / estimate) ','मुफ़्त कतार में इंतज़ार (सेकंड / अनुमान) ')+s))}
    else if(prov==='cf'){st(T('Making image…','इमेज बन रही है…'));blob=await cfImage(p,ratio)}
