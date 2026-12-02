@@ -1,0 +1,39 @@
+// #1 Text to Video (Route A): script scenes -> animated text/image video, made in the browser. No account, no server.
+const PAL=[['#3b1a08','#d9531a'],['#1d1b3a','#7a3fc8'],['#0e2a2f','#1f8a70'],['#3a0d1d','#c2410c'],['#1a1a1a','#b8860b']];
+export function sceneSeconds(t){const w=(t||'').trim().split(/\s+/).filter(Boolean).length;return Math.min(12,Math.max(3,Math.round(w*0.45*10)/10))}
+function wrap(ctx,text,maxW){const out=[];for(const para of String(text||'').split(/\n+/)){let line='';for(const w of para.split(/\s+/).filter(Boolean)){const t=line?line+' '+w:w;if(ctx.measureText(t).width>maxW&&line){out.push(line);line=w}else line=t}if(line)out.push(line)}return out}
+async function loadImg(file){if(!file)return null;const u=URL.createObjectURL(file);const im=new Image();im.src=u;await im.decode();return im}
+export async function makeVideo(scenes,{ratio='9:16',fps=30,images={},onProgress=()=>{}}={}){
+  const W=ratio==='16:9'?1280:720,H=ratio==='16:9'?720:1280;
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const ctx=cv.getContext('2d');
+  const imgs={};for(const k of Object.keys(images))imgs[k]=await loadImg(images[k]);
+  const secs=scenes.map(s=>sceneSeconds(s.text));const total=secs.reduce((a,b)=>a+b,0);
+  const stream=cv.captureStream(fps);
+  const mime=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
+  if(!mime)throw new Error('NO_RECORDER');
+  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:2500000});const chunks=[];
+  rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  const done=new Promise(r=>rec.onstop=r);
+  function draw(i,t){ // t = seconds into scene i
+    const d=secs[i],p=t/d,pal=PAL[i%PAL.length],im=imgs[i];
+    const z=1+0.08*p;
+    if(im){const s=Math.max(W/im.width,H/im.height)*z;const w=im.width*s,h=im.height*s;ctx.drawImage(im,(W-w)/2,(H-h)/2,w,h);ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(0,0,W,H)}
+    else{const g=ctx.createLinearGradient(0,0,W*(.5+p*.5),H);g.addColorStop(0,pal[0]);g.addColorStop(1,pal[1]);ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}
+    const fs=Math.round(W*(ratio==='16:9'?0.05:0.07));ctx.font=`700 ${fs}px "Noto Sans Devanagari","Noto Sans",system-ui,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
+    const lines=wrap(ctx,scenes[i].text,W*0.82),lh=fs*1.35,y0=H/2-(lines.length-1)*lh/2;
+    const a=Math.min(1,t/0.5,(d-t)/0.5+0.001);ctx.globalAlpha=Math.max(0,Math.min(1,a));
+    ctx.shadowColor='rgba(0,0,0,.7)';ctx.shadowBlur=12;ctx.fillStyle='#fff';
+    lines.forEach((l,k)=>ctx.fillText(l,W/2,y0+k*lh+(1-Math.min(1,t/0.6))*20));
+    ctx.globalAlpha=1;ctx.shadowBlur=0;
+  }
+  rec.start(250);
+  const t0=performance.now();
+  await new Promise(res=>{
+    function frame(){const el=(performance.now()-t0)/1000;if(el>=total){res();return}
+      let acc=0,i=0;while(i<secs.length-1&&el>=acc+secs[i]){acc+=secs[i];i++}
+      draw(i,el-acc);onProgress(el/total);requestAnimationFrame(frame)}
+    frame();
+  });
+  rec.stop();await done;
+  return {blob:new Blob(chunks,{type:'video/webm'}),seconds:total,width:W,height:H,mime};
+}
