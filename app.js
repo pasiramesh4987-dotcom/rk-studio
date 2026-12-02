@@ -140,7 +140,7 @@ async function cartoonVideo(file,level,say){
       if(e>th*2){out[i]=24;out[i+1]=18;out[i+2]=18}else{out[i]=Math.min(255,Math.floor(d[i]/step)*step+step/2+10);out[i+1]=Math.min(255,Math.floor(d[i+1]/step)*step+step/2+10);out[i+2]=Math.min(255,Math.floor(d[i+2]/step)*step+step/2+10)}
       out[i+3]=255}
     x.putImageData(new ImageData(out,W,H),0,0)};
-  rec.start(500);await v.play();
+  rec.start(500);try{await v.play()}catch(e){v.muted=true;await v.play()}
   await new Promise(res=>{const tick=()=>{if(fin)return;draw1();if(say)say(Math.round(v.currentTime)+' / '+Math.round(dur));if(v.ended||v.currentTime>=dur-0.05){fin=true;res();return}
       (v.requestVideoFrameCallback?v.requestVideoFrameCallback(tick):requestAnimationFrame(tick))};tick()});
   try{v.pause()}catch(e){}
