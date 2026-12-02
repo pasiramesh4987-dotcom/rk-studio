@@ -1,7 +1,7 @@
 export async function hfClip({prompt,image,seconds,token,onStatus}){
   const m=await import('https://cdn.jsdelivr.net/npm/@gradio/client/dist/index.min.js');
   onStatus&&onStatus('connect');
-  const c=await m.Client.connect('Lightricks/ltx-video-distilled',token?{hf_token:token}:{});
+  const c=await Promise.race([m.Client.connect('Lightricks/ltx-video-distilled',token?{hf_token:token}:{}),new Promise((_,rej)=>setTimeout(()=>rej(new Error('quota: free limit reached or server busy (connect timeout)')),25000))]);
   const common={negative_prompt:'worst quality, inconsistent motion, blurry, jittery, distorted',input_video_filepath:null,height_ui:512,width_ui:704,duration_ui:seconds,ui_frames_to_use:9,seed_ui:42,randomize_seed:true,ui_guidance_scale:1,improve_texture_flag:true};
   const ep=image?'/image_to_video':'/text_to_video';const args=image?{...common,prompt,mode:'image-to-video',input_image_filepath:m.handle_file(image)}:{...common,prompt,mode:'text-to-video',input_image_filepath:null};const job=c.submit(ep,args);
   let out;
