@@ -17,7 +17,7 @@ export async function unzip(buf){
   }
   return files;
 }
-const unxml=s=>s.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&');
+const unxml=s=>s.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&').replace(/&#x([0-9a-fA-F]+);/g,(m,h)=>String.fromCodePoint(parseInt(h,16))).replace(/&#(\d+);/g,(m,d)=>String.fromCodePoint(+d));
 export async function docxText(buf){
   const z=await unzip(buf);if(!z['word/document.xml'])throw new Error('no document.xml');
   const xml=dec.decode(await z['word/document.xml']());
@@ -74,5 +74,5 @@ export async function pdfText(buf){
   for(let i=1;i<=doc.numPages;i++){const pg=await doc.getPage(i);const tc=await pg.getTextContent();let line='',y=null,lines=[];
     for(const it of tc.items){const yy=Math.round(it.transform[5]);if(y!==null&&Math.abs(yy-y)>3){lines.push(line);line=''}y=yy;line+=it.str}
     lines.push(line);out.push(lines.join('\n'))}
-  const t=out.join('\n\n').replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
+  const t=out.join('\n\n').replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').trim();
   if(!t)throw new Error('PDF_EMPTY');return t}
