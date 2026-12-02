@@ -2,6 +2,7 @@ import {T,NAV,pages,chips,tag,lim,setLang} from './design.js';
 import * as db from './db.js';
 import {extractText,splitScenes} from './script.js';
 import {makeHooks,makePublish} from './publish.js';
+import {makeVideo,sceneSeconds} from './video.js';
 import {dailyPlan,bestHour,uploadPack,packToText,makeThumb} from './plan.js';
 const S={lang:'hi',th:'light',page:'home',tab:'projects',openId:null,guest:true,installEvt:null};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -50,6 +51,17 @@ ${lim('Made by simple rules on your script, not AI. Direct upload to YouTube/Ins
  if(S.tab=='backup')body=`<div class="card"><b>${T('Backup','बैकअप')}</b><p class="lim">${T('Saves all projects, history and characters into one file you can keep on phone, laptop or Drive.','सभी प्रोजेक्ट, हिस्ट्री और कैरेक्टर एक फ़ाइल में सेव होते हैं, जिसे फ़ोन, लैपटॉप या Drive में रख सकते हैं।')}</p><button class="btn" data-act="expall">⬇ ${T('Download full backup','पूरा बैकअप डाउनलोड करें')}</button><label class="lim mt" style="display:block">${T('Restore from backup file','बैकअप फ़ाइल से वापस लाएँ')}</label><input id="rf" type="file" accept=".json,application/json"><button class="btn sec mt" data-act="impall">${T('Restore','रिस्टोर करें')}</button><div class="warn">${T('Google Drive auto-backup: waiting for owner approval of the Google setup.','Google Drive ऑटो-बैकअप: Google सेटअप की मालिक की मंज़ूरी का इंतज़ार।')}</div></div>`;
  return `<div class="top"><h1>📁 ${T('Projects & History','प्रोजेक्ट व हिस्ट्री')}</h1></div>${tabs}${body}`}
 };
+
+const vidCard=()=>{const opts=projects.filter(p=>!p.trashed&&(p.scenes||[]).length);const sc=S.vsc||[];
+ return `<div class="card"><b>${T('Text to Video','टेक्स्ट से वीडियो')} ${tag(1)}</b>
+${lim('Free, made inside the app: your scene text + optional photo, slow zoom, fade. No account, no watermark. This is not AI motion.','मुफ़्त, ऐप के अंदर बनता है: सीन का टेक्स्ट + चाहें तो फ़ोटो, धीमा ज़ूम, फ़ेड। कोई अकाउंट नहीं, वॉटरमार्क नहीं। यह AI मोशन नहीं है।')}
+<label class="lim mt" style="display:block">${T('Scenes from','सीन कहाँ से')}</label><select id="vp"><option value="">${T('Scenes made on Script screen','स्क्रिप्ट स्क्रीन पर बने सीन')} (${(S.scenes||[]).length})</option>${opts.map(p=>`<option value="${p.id}" ${S.vPid==p.id?'selected':''}>${esc(p.name)} (${p.scenes.length})</option>`).join('')}</select>
+<label class="lim mt" style="display:block">${T('Shape','आकार')}</label><select id="vr"><option value="9:16" ${S.vRatio!='16:9'?'selected':''}>9:16 ${T('Shorts / Reels','शॉर्ट्स / रील्स')}</option><option value="16:9" ${S.vRatio=='16:9'?'selected':''}>16:9 YouTube</option></select>
+<button class="btn mt" data-act="vload">${T('Load scenes','सीन लोड करो')}</button>
+${sc.length?`<div class="mt"><b>${sc.length} ${T('scenes','सीन')} · ${sc.reduce((a,c)=>a+sceneSeconds(c.text),0).toFixed(0)} ${T('sec','सेकंड')}</b>${sc.map((c,i)=>`<div class="mt lim">${T('Scene','सीन')} ${i+1}: ${esc((c.text||'').slice(0,60))}<br><input type="file" accept="image/*" data-change="vimg" data-i="${i}"></div>`).join('')}
+<button class="btn big mt" data-act="mkvid">🎬 ${T('Make video','वीडियो बनाओ')}</button><div id="vprog" class="lim mt"></div></div>`:''}
+${S.vurl?`<video controls playsinline src="${S.vurl}" style="width:100%;margin-top:10px;border-radius:12px;max-height:60vh"></video><a class="btn mt" style="display:block;text-align:center" href="${S.vurl}" download="RK-Studio-video.webm">⬇ ${T('Download video','वीडियो डाउनलोड')}</a>`:''}</div>`};
+R.video=()=>{const b=pages.video();const i=b.indexOf('</div>')+6;return b.slice(0,i)+vidCard()+b.slice(i)};
 function draw(){
  setLang(S.lang);document.documentElement.dataset.th=S.th;document.documentElement.lang=S.lang;
  const page=S.page,login=page=='login';document.body.dataset.pg=page;
@@ -68,6 +80,9 @@ function dl(name,text,type='application/json'){const a=document.createElement('a
 async function go(p){S.page=p;S.openId=null;await load();draw();history_push()}
 function history_push(){try{location.hash=S.page}catch(e){}}
 const A={
+ async vload(){const id=$('vp').value;S.vPid=id;S.vRatio=$('vr').value;const p=id?projects.find(x=>x.id==id):null;const sc=(p?p.scenes:S.scenes)||[];if(!sc.length){toast(T('No scenes yet. Make scenes on the Script screen first','अभी सीन नहीं हैं। पहले स्क्रिप्ट स्क्रीन पर सीन बनाइए'));return}S.vsc=sc.map(c=>({text:c.text}));S.vimgs={};S.vurl=null;draw()},
+ async mkvid(){if(!S.vsc||!S.vsc.length)return;if(!window.MediaRecorder){toast(T('This browser cannot record video','यह ब्राउज़र वीडियो रिकॉर्ड नहीं कर सकता'));return}
+  S.vRatio=$('vr').value;const pr=$('vprog');try{const r=await makeVideo(S.vsc,{ratio:S.vRatio,images:S.vimgs||{},onProgress:x=>{if(pr)pr.textContent=T('Making video… ','वीडियो बन रहा है… ')+Math.round(x*100)+'%'}});S.vurl=URL.createObjectURL(r.blob);await db.log('video-made',S.vPid||null,r.seconds.toFixed(0)+'s '+r.width+'x'+r.height);await load();draw();toast(T('Video ready','वीडियो तैयार'))}catch(e){toast(T('Could not make video: ','वीडियो नहीं बना: ')+e.message)}},
  async split(){keepScript();const sc=splitScenes(S.sText);if(!sc.length){toast(T('Write or upload a script first','पहले स्क्रिप्ट लिखें या फ़ाइल डालें'));return}S.scenes=sc;draw();toast(sc.length+' '+T('scenes made','सीन बने'))},
  scdel(el){keepScript();S.scenes.splice(+el.dataset.i,1);S.scenes.forEach((c,i)=>c.id=i+1);draw()},
  async stadd(){const t=document.getElementById('stt').value,h=parseInt(document.getElementById('sth').value),v=parseInt(document.getElementById('stv').value);if(!(h>=0&&h<=23)||!(v>=0)){toast(T('Enter hour 0-23 and views','घंटा 0-23 और व्यूज़ डालें'));return}S.stats=[...(S.stats||[]),{type:t,hour:h,views:v}];await db.setSetting('poststats',S.stats);draw()},
@@ -107,7 +122,7 @@ const A={
 function showMore(){const items=NAV.filter(n=>[1,5,6,7,9].includes(NAV.indexOf(n)));document.getElementById('toast').innerHTML=`<div class="toast" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">${items.map(n=>`<span class="chip on" data-go="${n[0]}">${n[1]} ${T(n[2],n[3])}</span>`).join('')}</div>`}
 document.addEventListener('click',async e=>{const el=e.target.closest('[data-go],[data-act]');if(!el)return;if(el.dataset.go){document.getElementById('toast').innerHTML='';return go(el.dataset.go)}const f=A[el.dataset.act];if(f)await f(el)});
 
-document.addEventListener('change',async e=>{const el=e.target;if(el.dataset&&el.dataset.change==='sfile'){const f=el.files[0];if(!f)return;keepScript();try{S.sText=await extractText(f.name,await f.arrayBuffer());draw();toast(T('File loaded','फ़ाइल लोड हुई'))}catch(err){toast(err.message==='PDF_EMPTY'?T('No text found in this PDF (scanned?). Paste the text instead.','इस PDF में टेक्स्ट नहीं मिला (स्कैन?)। टेक्स्ट पेस्ट करें।'):err.message==='PDF_LIB'?T('PDF reader could not load. Check internet once.','PDF रीडर लोड नहीं हुआ। एक बार इंटरनेट जाँचें।'):err.message==='UNSUPPORTED'?T('This file type is not supported. Use txt, docx or xlsx.','यह फ़ाइल प्रकार नहीं चलता। txt, docx या xlsx इस्तेमाल करें।'):T('Could not read this file','यह फ़ाइल पढ़ी नहीं जा सकी'))}}});
+document.addEventListener('change',async e=>{const el=e.target;if(el.dataset&&el.dataset.change==='vimg'){const f=el.files[0];S.vimgs=S.vimgs||{};if(f){S.vimgs[+el.dataset.i]=f;toast(T('Photo added to scene ','फ़ोटो जुड़ी: सीन ')+(+el.dataset.i+1))}return}if(el.dataset&&el.dataset.change==='sfile'){const f=el.files[0];if(!f)return;keepScript();try{S.sText=await extractText(f.name,await f.arrayBuffer());draw();toast(T('File loaded','फ़ाइल लोड हुई'))}catch(err){toast(err.message==='PDF_EMPTY'?T('No text found in this PDF (scanned?). Paste the text instead.','इस PDF में टेक्स्ट नहीं मिला (स्कैन?)। टेक्स्ट पेस्ट करें।'):err.message==='PDF_LIB'?T('PDF reader could not load. Check internet once.','PDF रीडर लोड नहीं हुआ। एक बार इंटरनेट जाँचें।'):err.message==='UNSUPPORTED'?T('This file type is not supported. Use txt, docx or xlsx.','यह फ़ाइल प्रकार नहीं चलता। txt, docx या xlsx इस्तेमाल करें।'):T('Could not read this file','यह फ़ाइल पढ़ी नहीं जा सकी'))}}});
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();S.installEvt=e;draw()});
 window.addEventListener('hashchange',async()=>{const h=location.hash.slice(1);if(h&&h!==S.page&&(R[h]||pages[h])){S.page=h;S.openId=null;await load();draw()}});
 export async function boot(){
