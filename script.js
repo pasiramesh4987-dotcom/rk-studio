@@ -77,6 +77,18 @@ export async function pdfText(buf){
   const t=out.join('\n\n').replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').trim();
   if(t.replace(/\s/g,'').length>=3)return t;
   return await ocrPdf(doc)}
+export async function hordeImage(prompt,ratio,say){
+  const H={'apikey':'0000000000','Content-Type':'application/json','Client-Agent':'rkstudio:1:rkstudio'};
+  const w=ratio==='9:16'?320:576,h=ratio==='9:16'?576:320;
+  let r;try{r=await fetch('https://aihorde.net/api/v2/generate/async',{method:'POST',headers:H,body:JSON.stringify({prompt,params:{width:w,height:h,steps:20,n:1,sampler_name:'k_euler_a',cfg_scale:7},nsfw:false,censor_nsfw:true,r2:true,shared:true,slow_workers:true})})}catch(e){throw new Error('IMG_NET')}
+  if(!r.ok)throw new Error('IMG_FAIL');const j=await r.json();if(!j.id)throw new Error('IMG_FAIL');
+  const t0=Date.now();
+  while(Date.now()-t0<480000){await new Promise(o=>setTimeout(o,4000));let c;try{c=await (await fetch('https://aihorde.net/api/v2/generate/check/'+j.id)).json()}catch(e){continue}
+    if(say)say(Math.round((Date.now()-t0)/1000)+' / '+(c.wait_time!=null?c.wait_time:'?'));
+    if(c.faulted)throw new Error('IMG_FAIL');
+    if(c.done){const s=await (await fetch('https://aihorde.net/api/v2/generate/status/'+j.id)).json();const g=(s.generations||[])[0];if(!g||!g.img||g.censored)throw new Error('IMG_FAIL');const ir=await fetch(g.img);const b=await ir.blob();if(!/^image\//.test(b.type))throw new Error('IMG_FAIL');return b}}
+  try{fetch('https://aihorde.net/api/v2/generate/status/'+j.id,{method:'DELETE'})}catch(e){}
+  throw new Error('IMG_LIMIT')}
 export async function hfImage({prompt,ratio,token,seed}){
   const m=await import('https://cdn.jsdelivr.net/npm/@gradio/client/dist/index.min.js');
   const to=(ms,msg)=>new Promise((_,rej)=>setTimeout(()=>rej(new Error(msg)),ms));
