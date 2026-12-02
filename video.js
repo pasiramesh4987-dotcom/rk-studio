@@ -3,13 +3,13 @@ export async function hfClip({prompt,image,seconds,token,onStatus}){
   onStatus&&onStatus('connect');
   const c=await m.Client.connect('Lightricks/ltx-video-distilled',token?{hf_token:token}:{});
   const common={negative_prompt:'worst quality, inconsistent motion, blurry, jittery, distorted',input_video_filepath:null,height_ui:512,width_ui:704,duration_ui:seconds,ui_frames_to_use:9,seed_ui:42,randomize_seed:true,ui_guidance_scale:1,improve_texture_flag:true};
-  const job=image?c.submit('/image_to_video',{...common,prompt,mode:'image-to-video',input_image_filepath:m.handle_file(image)}):c.submit('/text_to_video',{...common,prompt,mode:'text-to-video',input_image_filepath:null});
+  const ep=image?'/image_to_video':'/text_to_video';const args=image?{...common,prompt,mode:'image-to-video',input_image_filepath:m.handle_file(image)}:{...common,prompt,mode:'text-to-video',input_image_filepath:null};const job=c.submit(ep,args);
   let out;
   for await(const ev of job){
     if(ev.type==='status'){if(ev.stage==='error')throw new Error(ev.message||'error');onStatus&&onStatus(ev.position!=null?'queue '+ev.position:(ev.stage||''))}
     if(ev.type==='data')out=ev.data;
   }
-  const v=out&&out[0]&&out[0].video;if(!v)throw new Error('NO_VIDEO');
+  let v=out&&out[0]&&out[0].video;if(!v){const res=await c.predict(ep,args);v=res&&res.data&&res.data[0]&&res.data[0].video}if(!v)throw new Error('NO_VIDEO');
   const r=await fetch(v.url);const blob=await r.blob();return {blob,url:URL.createObjectURL(blob)};
 }
 
