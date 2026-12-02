@@ -13,6 +13,50 @@ export async function hfClip({prompt,image,seconds,token,onStatus}){
   const r=await fetch(v.url);const blob=await r.blob();return {blob,url:URL.createObjectURL(blob)};
 }
 
+export async function joinClips(files,{ratio='16:9',audio=null,keepClipAudio=true,onProgress=()=>{}}={}){
+  if(!window.MediaRecorder)throw new Error('NO_RECORDER');
+  const W=ratio==='9:16'?720:1280,H=ratio==='9:16'?1280:720;
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;const ctx=cv.getContext('2d');
+  const AC=window.AudioContext||window.webkitAudioContext;const ac=new AC();await ac.resume();
+  const dest=ac.createMediaStreamDestination();
+  const stream=cv.captureStream(30);dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+  const mime=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
+  if(!mime)throw new Error('NO_RECORDER');
+  const vids=[];let total=0;
+  for(const f of files){
+    const v=document.createElement('video');v.playsInline=true;v.preload='auto';v.src=URL.createObjectURL(f);
+    await new Promise((res,rej)=>{v.onloadedmetadata=res;v.onerror=()=>rej(new Error('BAD_CLIP '+f.name))});
+    if(keepClipAudio){const s=ac.createMediaElementSource(v);s.connect(dest)}
+    vids.push(v);total+=v.duration;
+  }
+  let abuf=null;
+  if(audio){try{abuf=await ac.decodeAudioData(await audio.arrayBuffer())}catch(e){throw new Error('BAD_AUDIO')}}
+  const rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:4000000,audioBitsPerSecond:128000});const chunks=[];
+  rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  const done=new Promise(r=>rec.onstop=r);
+  rec.start(500);
+  let src=null;if(abuf){src=ac.createBufferSource();src.buffer=abuf;src.connect(dest);src.start()}
+  const t0=performance.now();let doneSec=0;
+  for(const v of vids){
+    v.currentTime=0;await v.play();
+    await new Promise(res=>{
+      const fr=()=>{
+        const vw=v.videoWidth||W,vh=v.videoHeight||H;const sc=Math.max(W/vw,H/vh);const dw=vw*sc,dh=vh*sc;
+        ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);ctx.drawImage(v,(W-dw)/2,(H-dh)/2,dw,dh);
+        onProgress(Math.min(1,(doneSec+v.currentTime)/total));
+        if(v.ended||v.paused&&v.currentTime>=v.duration-0.05){res();return}
+        requestAnimationFrame(fr)};
+      v.onended=()=>res();fr();
+    });
+    doneSec+=v.duration;
+  }
+  if(src){try{src.stop()}catch(e){}}
+  await new Promise(r=>setTimeout(r,300));
+  rec.stop();await done;ac.close();
+  vids.forEach(v=>URL.revokeObjectURL(v.src));
+  const base=mime.split(';')[0];return {blob:new Blob(chunks,{type:base}),seconds:total,width:W,height:H,mime,ext:base==='video/mp4'?'mp4':'webm',withAudio:keepClipAudio||!!abuf};
+}
+
 // #1 Text to Video (Route A): script scenes -> animated text/image video, made in the browser. No account, no server.
 const PAL=[['#3b1a08','#d9531a'],['#1d1b3a','#7a3fc8'],['#0e2a2f','#1f8a70'],['#3a0d1d','#c2410c'],['#1a1a1a','#b8860b']];
 export function sceneSeconds(t){const w=(t||'').trim().split(/\s+/).filter(Boolean).length;return Math.min(12,Math.max(3,Math.round(w*0.45*10)/10))}
