@@ -97,9 +97,7 @@ body.glass[data-pg=audio]{--photo:url(86-bg_9d68edcc.jpg)}
 body.glass[data-pg=editor]{--photo:url(79-bg_a25f392d.jpg)}
 body.glass[data-pg=remix]{--photo:url(86-bg_9d68edcc.jpg)}
 body.glass[data-pg=projects]{--photo:url(85-bg_2bed7171.jpg)}
-body.glass[data-pg=projects]::before{background-position:center bottom}
 body.glass[data-pg=publish]{--photo:url(77-bg_7918a59c.jpg)}
-body.glass[data-pg=publish]::before{background-position:center bottom}
 body.glass[data-pg=admin]{--photo:url(67-bg_20cfe2b1.jpg)}
 
 /* richer tiles */
@@ -128,3 +126,19 @@ body.glass .btn{-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
 body.glass input,body.glass select,body.glass textarea{background:rgba(20,10,5,.22)}
 body.glass .bn,body.glass nav.side{background:rgba(20,12,8,.30)}
 body.glass h1,body.glass h2,body.glass .card,body.glass .tile,body.glass .lim,body.glass .btn{text-shadow:0 1px 4px rgba(0,0,0,.75)}
+
+/* v8: face moves into the empty top area on phones, right side on wide screens */
+@media(max-width:899px){body.glass::before{background-size:auto var(--phs,100%);background-position:var(--php,50%) var(--phy,top)}body.glass .top{margin-bottom:34vh}}
+@media(min-width:900px){body.glass::before{background-size:auto 100%;background-position:right top;background-color:#150c07;-webkit-mask-image:linear-gradient(90deg,transparent 28%,#000 62%);mask-image:linear-gradient(90deg,transparent 28%,#000 62%)}}
+body.glass[data-pg=login]{--phs:100%;--php:12%;--phy:top}
+body.glass[data-pg=home]{--phs:100%;--php:9%;--phy:top}
+body.glass[data-pg=image]{--phs:100%;--php:0%;--phy:top}
+body.glass[data-pg=script]{--phs:130%;--php:41%;--phy:bottom}
+body.glass[data-pg=video]{--phs:100%;--php:14%;--phy:top}
+body.glass[data-pg=audio]{--phs:100%;--php:18%;--phy:top}
+body.glass[data-pg=editor]{--phs:130%;--php:78%;--phy:bottom}
+body.glass[data-pg=remix]{--phs:100%;--php:18%;--phy:top}
+body.glass[data-pg=projects]{--phs:100%;--php:12%;--phy:top}
+body.glass[data-pg=publish]{--phs:100%;--php:9%;--phy:top}
+body.glass[data-pg=admin]{--phs:130%;--php:41%;--phy:bottom}
+body.glass[data-pg=login] .top{margin-bottom:0}
