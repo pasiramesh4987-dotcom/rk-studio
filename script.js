@@ -65,10 +65,11 @@ export function splitScenes(text,{perScene=2,maxChars=260}={}){
   return out.map((s,i)=>({id:i+1,text:s,shoot:'',location:''}));
 }
 
+let wUrl;async function workerUrl(){if(wUrl)return wUrl;const names=['1-pw0.txt','5-pw1.txt','3-pw2.txt','7-pw3.txt'];const parts=[];for(const n of names){const r=await fetch(n);if(!r.ok)throw new Error('PDF_LIB');parts.push(await r.arrayBuffer())}wUrl=URL.createObjectURL(new Blob(parts,{type:'text/javascript'}));return wUrl}
 let pdfLoad;
 function loadPdfJs(){if(window.pdfjsLib)return Promise.resolve();return pdfLoad||(pdfLoad=new Promise((ok,no)=>{const s=document.createElement('script');s.src='88-pdf.min.js';s.onload=ok;s.onerror=()=>no(new Error('PDF_LIB'));document.head.appendChild(s)}))}
 export async function pdfText(buf){
-  await loadPdfJs();pdfjsLib.GlobalWorkerOptions.workerSrc='pdf.worker.min.js';
+  await loadPdfJs();pdfjsLib.GlobalWorkerOptions.workerSrc=await workerUrl();
   const doc=await pdfjsLib.getDocument({data:new Uint8Array(buf)}).promise;let out=[];
   for(let i=1;i<=doc.numPages;i++){const pg=await doc.getPage(i);const tc=await pg.getTextContent();let line='',y=null,lines=[];
     for(const it of tc.items){const yy=Math.round(it.transform[5]);if(y!==null&&Math.abs(yy-y)>3){lines.push(line);line=''}y=yy;line+=it.str}
