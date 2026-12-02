@@ -77,6 +77,14 @@ export async function pdfText(buf){
   const t=out.join('\n\n').replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').trim();
   if(t.replace(/\s/g,'').length>=3)return t;
   return await ocrPdf(doc)}
+export async function hfImage({prompt,ratio,token,seed}){
+  const m=await import('https://cdn.jsdelivr.net/npm/@gradio/client/dist/index.min.js');
+  const to=(ms,msg)=>new Promise((_,rej)=>setTimeout(()=>rej(new Error(msg)),ms));
+  const c=await Promise.race([m.Client.connect('black-forest-labs/FLUX.1-schnell',token?{hf_token:token}:{}),to(25000,'quota: free limit reached or server busy (connect timeout)')]);
+  const w=ratio==='9:16'?576:1024,h=ratio==='9:16'?1024:576;
+  const res=await Promise.race([c.predict('/infer',{prompt,seed:seed||0,randomize_seed:true,width:w,height:h,num_inference_steps:4}),to(120000,'quota: free limit reached or server busy (no answer in 120 s)')]);
+  const im=res&&res.data&&res.data[0];if(!im||!im.url)throw new Error('IMG_FAIL');
+  const r=await fetch(im.url);const b=await r.blob();if(!/^image\//.test(b.type))throw new Error('IMG_FAIL');return b}
 export async function pollImage(prompt,ratio,seed,say){
   const w=ratio==='9:16'?432:768,h=ratio==='9:16'?768:432;
   const u='https://image.pollinations.ai/prompt/'+encodeURIComponent(prompt)+'?width='+w+'&height='+h+'&seed='+seed+'&model=flux';
