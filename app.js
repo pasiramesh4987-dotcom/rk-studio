@@ -32,6 +32,7 @@ ${(S.ig||[]).length?`<label class="lim mt" style="display:block">${T('Image prom
 <button class="btn mt" data-act="igmake">🖼 ${T('Make image for every scene','हर सीन की इमेज बनाओ')} ${tag(7)}</button><button class="btn sec mt" data-act="igstop">${T('Stop','रोकें')}</button><button class="btn sec mt" data-act="igvid">${T('Use these images in Video','इन इमेज को वीडियो में लगाओ')}</button>`:''}
 <p class="lim" id="igst"></p><div id="igres">${igGrid()}</div></div>
 <div class="card"><b>🧑 ${T('Generate a character','कैरेक्टर बनाओ')} ${tag(12)}</b><input id="cgn" class="mt" placeholder="${T('Name (e.g. Hanuman ji)','नाम (जैसे Hanuman ji)')}"><textarea id="cgd" class="mt" rows="3" placeholder="${T('Look: face, clothes, colours (English works better)','लुक: चेहरा, कपड़े, रंग (अंग्रेज़ी बेहतर)')}"></textarea><button class="btn mt" data-act="cgmake">🧑 ${T('Make character image','कैरेक्टर की इमेज बनाओ')}</button><p class="lim" id="cgst"></p><div id="cgres"></div><button class="btn sec mt" data-act="cgsave">${T('Save this character','यह कैरेक्टर सेव करो')}</button>${lim('Made by the free image route chosen above. The same face in every scene is a later step (#13) and is not promised yet.','ऊपर चुने फ्री इमेज रूट से बनता है। हर सीन में वही चेहरा बाद का चरण (#13) है, अभी इसका वादा नहीं।')}${chars.filter(c=>c.image instanceof Blob).map(c=>{if(!c._u)c._u=URL.createObjectURL(c.image);return `<div class="mt"><span class="lim">${esc(c.name)}</span><img src="${c._u}" style="width:100%;max-width:260px;border-radius:12px;display:block"></div>`}).join('')}</div>`+preview()},
+remix:()=>pages.remix()+`<div class="card"><b>🎨 ${T('Video to cartoon','वीडियो को कार्टून में बदलो')} ${tag(14)}</b><input type="file" id="cvf" accept="video/*" class="mt"><label class="lim mt" style="display:block">${T('Cartoon strength','कार्टून कितना तेज़')}</label><select id="cvs"><option value="soft">${T('Soft','हल्का')}</option><option value="mid" selected>${T('Medium','मध्यम')}</option><option value="strong">${T('Strong','तेज़')}</option></select><button class="btn mt" data-act="cvmake">🎨 ${T('Make cartoon video','कार्टून वीडियो बनाओ')}</button><p class="lim" id="cvst"></p><div id="cvres"></div>${lim('This is a simple picture filter (flat colours and dark outlines), not AI. It works on this phone/computer, free, no logo. It plays the video once while converting (first 60 s), so keep this screen open. Real AI cartoon needs a paid or token route.','यह सादा पिक्चर फ़िल्टर है (समतल रंग और गहरी रेखाएँ), AI नहीं। यह इसी फ़ोन/कंप्यूटर पर चलता है, मुफ़्त, बिना लोगो। बदलते समय वीडियो एक बार चलता है (पहले 60 सेकंड), इसलिए यह स्क्रीन खुली रखें। असली AI कार्टून के लिए पैसे या टोकन वाला रास्ता चाहिए।')}</div>`+preview(),
 script:()=>{const opts=projects.filter(p=>!p.trashed);const sc=S.scenes||[];
   return `<div class="top"><h1>✍️ ${T('Script & Scenes','स्क्रिप्ट व सीन')}</h1></div>
 <div class="card"><b>${T('Script','स्क्रिप्ट')} ${tag(5)}</b><label class="lim mt" style="display:block">${T('Project','प्रोजेक्ट')}</label><select id="sp"><option value="">${T('(choose project)','(प्रोजेक्ट चुनें)')}</option>${opts.map(p=>`<option value="${p.id}" ${S.sPid==p.id?'selected':''}>${esc(p.name)}</option>`).join('')}</select>
@@ -118,6 +119,33 @@ function draw(){
 }
 const $=id=>document.getElementById(id);
 function refB64(f){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{const k=Math.min(1,512/Math.max(im.width,im.height));const w=Math.max(64,Math.round(im.width*k/64)*64),h=Math.max(64,Math.round(im.height*k/64)*64);const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);res({b:c.toDataURL('image/webp',0.8).split(',')[1],w,h})};im.onerror=()=>rej(new Error('IMG_FAIL'));im.src=URL.createObjectURL(f)})}
+async function cartoonVideo(file,level,say){
+  const v=document.createElement('video');v.playsInline=true;v.src=URL.createObjectURL(file);
+  await new Promise((ok,no)=>{v.onloadedmetadata=ok;v.onerror=()=>no(new Error('VID_FAIL'))});
+  const k=Math.min(1,640/Math.max(v.videoWidth,v.videoHeight));const W=Math.max(2,Math.round(v.videoWidth*k/2)*2),H=Math.max(2,Math.round(v.videoHeight*k/2)*2);
+  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});
+  const dur=Math.min(isFinite(v.duration)?v.duration:60,60);const lv=level==='strong'?4:level==='soft'?8:6,step=256/lv,th=level==='strong'?45:level==='soft'?90:65;
+  const stream=c.captureStream(24);
+  try{const AC=window.AudioContext||window.webkitAudioContext;const ac=new AC();const src=ac.createMediaElementSource(v);const dest=ac.createMediaStreamDestination();src.connect(dest);const t=dest.stream.getAudioTracks()[0];if(t)stream.addTrack(t)}catch(e){}
+  const mt=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
+  if(!mt)throw new Error('VID_FAIL');
+  const rec=new MediaRecorder(stream,{mimeType:mt,videoBitsPerSecond:2500000});const chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  const stopped=new Promise(r=>rec.onstop=r);
+  const g=new Float32Array(W*H);let fin=false;
+  const draw1=()=>{x.drawImage(v,0,0,W,H);const im=x.getImageData(0,0,W,H),d=im.data;
+    for(let i=0,p=0;p<W*H;i+=4,p++)g[p]=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];
+    const out=new Uint8ClampedArray(d.length);
+    for(let y=0;y<H;y++)for(let q=0;q<W;q++){const p=y*W+q,i=p*4;let e=0;
+      if(y>0&&q>0&&y<H-1&&q<W-1){const gx=-g[p-W-1]-2*g[p-1]-g[p+W-1]+g[p-W+1]+2*g[p+1]+g[p+W+1],gy=-g[p-W-1]-2*g[p-W]-g[p-W+1]+g[p+W-1]+2*g[p+W]+g[p+W+1];e=Math.abs(gx)+Math.abs(gy)}
+      if(e>th*2){out[i]=24;out[i+1]=18;out[i+2]=18}else{out[i]=Math.min(255,Math.floor(d[i]/step)*step+step/2+10);out[i+1]=Math.min(255,Math.floor(d[i+1]/step)*step+step/2+10);out[i+2]=Math.min(255,Math.floor(d[i+2]/step)*step+step/2+10)}
+      out[i+3]=255}
+    x.putImageData(new ImageData(out,W,H),0,0)};
+  rec.start(500);await v.play();
+  await new Promise(res=>{const tick=()=>{if(fin)return;draw1();if(say)say(Math.round(v.currentTime)+' / '+Math.round(dur));if(v.ended||v.currentTime>=dur-0.05){fin=true;res();return}
+      (v.requestVideoFrameCallback?v.requestVideoFrameCallback(tick):requestAnimationFrame(tick))};tick()});
+  try{v.pause()}catch(e){}
+  rec.stop();await stopped;
+  return new Blob(chunks,{type:'video/webm'})}
 function igSave(){try{db.put('settings',{k:'igimg:'+(S.iPid||'draft'),v:S.ig.map(g=>({prompt:g.prompt,blob:g.blob||null}))})}catch(e){}}
 function igGrid(){return (S.ig||[]).map((g,i)=>{if(!g.blob)return '';if(!g.url)g.url=URL.createObjectURL(g.blob);return `<div class="mt"><span class="lim">${T('Scene ','सीन ')}${i+1}</span><img src="${g.url}" style="width:100%;border-radius:12px;display:block"><button class="btn sec mt" data-act="igdl" data-i="${i}">⬇ ${T('Download','डाउनलोड')}</button></div>`}).join('')}
 function keepIg(){document.querySelectorAll('[data-ig]').forEach(t=>{if(S.ig&&S.ig[+t.dataset.ig]&&S.ig[+t.dataset.ig].prompt!==t.value){S.ig[+t.dataset.ig].prompt=t.value;S.ig[+t.dataset.ig].blob=null;S.ig[+t.dataset.ig].url=null}});if($('isty'))S.iSty=$('isty').value;if($('icc'))S.iChar=$('icc').value;if($('iprov'))S.iProv=$('iprov').value;if($('hit')&&$('hit').value)S.hfTok=$('hit').value;if($('ir'))S.iRatio=$('ir').value;if($('ip'))S.iPid=$('ip').value}
@@ -163,6 +191,12 @@ async cgmake(){if(S.cgBusy){toast(T('Already working','काम चल रह�
   finally{S.cgBusy=false}},
  async cgsave(){if(!S.cg||!S.cg.blob){toast(T('Make the character image first','पहले कैरेक्टर की इमेज बनाओ'));return}const name=($('cgn')||{value:''}).value.trim()||T('Character','कैरेक्टर');await db.put('characters',{id:db.uid(),name,desc:($('cgd')||{value:''}).value,image:S.cg.blob,created:Date.now(),made:true});await db.log('character',null,name);S.cg=null;await load();draw();toast(T('Character saved','कैरेक्टर सेव हुआ')+': '+name)},
  async icopy(){keepIg();const ch=(S.iChar&&chars.find(c=>c.id==S.iChar))||null;const list=((S.iPid?((projects.find(p=>p.id==S.iPid)||{scenes:[]}).scenes):S.scenes)||[]);if(!list.length){toast(T('Make scenes first','पहले सीन बनाओ'));return}const t=list.map((s,i)=>'Scene '+(i+1)+': '+(ch&&ch.desc?ch.desc+', ':'')+s.text+(s.location?', location: '+s.location:'')+(s.shoot?', shot: '+s.shoot:'')).join('\n\n');try{await navigator.clipboard.writeText(t);toast(T('Copied','कॉपी हो गया'))}catch(e){dl('flow-prompts.txt',t,'text/plain');toast(T('Saved as a file','फ़ाइल में सेव हुआ'))}},
+async cvmake(){if(S.cvBusy){toast(T('Already working','काम चल रहा है'));return}const f=$('cvf')&&$('cvf').files[0];if(!f){toast(T('Choose a video first','पहले वीडियो चुनें'));return}
+  const st=m=>{const e=$('cvst');if(e)e.textContent=m};const lvl=$('cvs')?$('cvs').value:'mid';S.cvBusy=true;
+  try{st(T('Converting… keep this screen open','बदल रहे हैं… यह स्क्रीन खुली रखें'));const blob=await cartoonVideo(f,lvl,s=>st(T('Converting (seconds) ','बदल रहे हैं (सेकंड) ')+s));
+   S.cv={blob,url:URL.createObjectURL(blob)};const r=$('cvres');if(r)r.innerHTML=`<video src="${S.cv.url}" controls playsinline style="width:100%;border-radius:12px;display:block;margin-top:8px"></video><button class="btn sec mt" data-act="cvdl">⬇ ${T('Download','डाउनलोड')}</button>`;st(T('Done.','पूरा।'))}
+  catch(e){st(T('Could not convert this video. Try a shorter MP4 or WebM.','यह वीडियो नहीं बदल सका। छोटी MP4 या WebM वीडियो आज़माएँ।'))}finally{S.cvBusy=false}},
+ cvdl(){if(!S.cv)return;const a=document.createElement('a');a.href=S.cv.url;a.download='rk_cartoon.webm';document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),500)},
  async igload(){keepIg();const pid=S.iPid;const ch=(S.iChar&&chars.find(c=>c.id==S.iChar))||null;const list=pid?((projects.find(p=>p.id==pid)||{scenes:[]}).scenes):(S.scenes||[]);if(!list.length){toast(T('No scenes yet. Make scenes on the Script screen first.','अभी सीन नहीं हैं। पहले स्क्रिप्ट स्क्रीन पर सीन बनाओ।'));return}S.ig=list.map(s=>({text:s.text,prompt:(ch&&ch.desc?ch.desc+', ':'')+s.text+(s.location?', location: '+s.location:'')+(s.shoot?', shot: '+s.shoot:''),blob:null,url:null}));let back=0;try{const sv=await db.get('settings','igimg:'+(pid||'draft'));if(sv&&sv.v)S.ig.forEach((g,i)=>{const o=sv.v[i];if(o&&o.blob&&o.prompt===g.prompt){g.blob=o.blob;back++}})}catch(e){}draw();toast(list.length+' '+T('scenes loaded','सीन लोड हुए')+(back?' ('+back+' '+T('saved images restored','सेव इमेज वापस आईं')+')':''))},
  async igmake(){if(S.igBusy){toast(T('Already working','काम चल रहा है'));return}keepIg();if(!S.ig||!S.ig.length){toast(T('Load scenes first','पहले सीन लोड करो'));return}
   S.igBusy=true;S.igStop=false;const st=m=>{const e=$('igst');if(e)e.textContent=m};const n=S.ig.length;let made=0;
