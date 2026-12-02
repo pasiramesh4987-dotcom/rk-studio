@@ -1,0 +1,77 @@
+// Script tools: file text extraction (#5) and scene splitting (#6). No libraries.
+const dec=new TextDecoder('utf-8');
+async function inflateRaw(u8){const ds=new DecompressionStream('deflate-raw');const w=ds.writable.getWriter();w.write(u8);w.close();return new Uint8Array(await new Response(ds.readable).arrayBuffer())}
+export async function unzip(buf){
+  const u8=new Uint8Array(buf),dv=new DataView(buf);let e=-1;
+  for(let i=u8.length-22;i>=Math.max(0,u8.length-65557);i--){if(dv.getUint32(i,true)===0x06054b50){e=i;break}}
+  if(e<0)throw new Error('not a zip');
+  const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const files={};
+  for(let k=0;k<n;k++){
+    if(dv.getUint32(p,true)!==0x02014b50)break;
+    const method=dv.getUint16(p+10,true),csize=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),el=dv.getUint16(p+30,true),cl=dv.getUint16(p+32,true),lo=dv.getUint32(p+42,true);
+    const name=dec.decode(u8.subarray(p+46,p+46+nl));
+    const lnl=dv.getUint16(lo+26,true),lel=dv.getUint16(lo+28,true),start=lo+30+lnl+lel;
+    const data=u8.subarray(start,start+csize);
+    files[name]=async()=>method===0?data:inflateRaw(data);
+    p+=46+nl+el+cl;
+  }
+  return files;
+}
+const unxml=s=>s.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&');
+export async function docxText(buf){
+  const z=await unzip(buf);if(!z['word/document.xml'])throw new Error('no document.xml');
+  const xml=dec.decode(await z['word/document.xml']());
+  return unxml(xml.replace(/<w:tab\/>/g,'\t').replace(/<w:br[^>]*\/>/g,'\n').replace(/<\/w:p>/g,'\n').replace(/<[^>]+>/g,'')).replace(/\n{3,}/g,'\n\n').trim();
+}
+export async function xlsxText(buf){
+  const z=await unzip(buf);const sheetName=Object.keys(z).filter(k=>/^xl\/worksheets\/sheet\d+\.xml$/.test(k)).sort()[0];
+  if(!sheetName)throw new Error('no sheet');
+  let shared=[];
+  if(z['xl/sharedStrings.xml']){const sx=dec.decode(await z['xl/sharedStrings.xml']());shared=[...sx.matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m=>unxml([...m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map(t=>t[1]).join('')))}
+  const x=dec.decode(await z[sheetName]());const rows=[];
+  for(const r of x.matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)){
+    const cells=[];for(const c of r[1].matchAll(/<c([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)){
+      const attrs=c[1],inner=c[2]||'';const t=(attrs.match(/t="(\w+)"/)||[])[1];const v=(inner.match(/<v>([\s\S]*?)<\/v>/)||[])[1];
+      let val='';if(t==='s')val=shared[+v]||'';else if(t==='inlineStr')val=unxml((inner.match(/<t[^>]*>([\s\S]*?)<\/t>/)||[])[1]||'');else val=v??'';
+      if(val!=='')cells.push(val)}
+    if(cells.length)rows.push(cells.join(' '))}
+  return rows.join('\n\n');
+}
+export async function extractText(name,buf){
+  const n=name.toLowerCase();
+  if(/\.(txt|md|csv|srt|text)$/.test(n))return dec.decode(new Uint8Array(buf)).replace(/^\uFEFF/,'').trim();
+  if(n.endsWith('.docx'))return docxText(buf);
+  if(n.endsWith('.xlsx'))return xlsxText(buf);
+  if(n.endsWith('.pdf'))return pdfText(buf);
+  throw new Error('UNSUPPORTED');
+}
+// Scene splitting: blank-line blocks are scenes. A single big block is split by sentences (Hindi danda or . ? !), ~2 sentences per scene.
+export function splitScenes(text,{perScene=2,maxChars=260}={}){
+  const t=(text||'').replace(/\r/g,'').trim();if(!t)return [];
+  let blocks=t.split(/\n\s*\n+/).map(s=>s.trim()).filter(Boolean);
+  let force=false;
+  if(blocks.length===1){
+    const lines=t.split('\n').map(s=>s.trim()).filter(Boolean);
+    if(lines.length>=3&&lines.every(l=>l.length<=maxChars))blocks=lines; // one line per scene
+    else force=true; // one block: split by sentences
+  }
+  const out=[];
+  for(const b of blocks){
+    if(!force&&b.length<=maxChars){out.push(b);continue}
+    const sents=b.match(/[^।.!?\n]+[।.!?]*/g)?.map(s=>s.trim()).filter(Boolean)||[b];
+    let cur=[];for(const s of sents){cur.push(s);if(cur.length>=perScene||cur.join(' ').length>=maxChars){out.push(cur.join(' '));cur=[]}}
+    if(cur.length)out.push(cur.join(' '));
+  }
+  return out.map((s,i)=>({id:i+1,text:s,shoot:'',location:''}));
+}
+
+let pdfLoad;
+function loadPdfJs(){if(window.pdfjsLib)return Promise.resolve();return pdfLoad||(pdfLoad=new Promise((ok,no)=>{const s=document.createElement('script');s.src='pdf.min.js';s.onload=ok;s.onerror=()=>no(new Error('PDF_LIB'));document.head.appendChild(s)}))}
+export async function pdfText(buf){
+  await loadPdfJs();pdfjsLib.GlobalWorkerOptions.workerSrc='pdf.worker.min.js';
+  const doc=await pdfjsLib.getDocument({data:new Uint8Array(buf)}).promise;let out=[];
+  for(let i=1;i<=doc.numPages;i++){const pg=await doc.getPage(i);const tc=await pg.getTextContent();let line='',y=null,lines=[];
+    for(const it of tc.items){const yy=Math.round(it.transform[5]);if(y!==null&&Math.abs(yy-y)>3){lines.push(line);line=''}y=yy;line+=it.str}
+    lines.push(line);out.push(lines.join('\n'))}
+  const t=out.join('\n\n').replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
+  if(!t)throw new Error('PDF_EMPTY');return t}
