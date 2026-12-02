@@ -126,7 +126,7 @@ async function cartoonVideo(file,level,say){
   const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});
   const dur=Math.min(isFinite(v.duration)?v.duration:60,60);const lv=level==='strong'?4:level==='soft'?8:6,step=256/lv,th=level==='strong'?45:level==='soft'?90:65;
   const stream=c.captureStream(24);
-  try{const AC=window.AudioContext||window.webkitAudioContext;const ac=new AC();const src=ac.createMediaElementSource(v);const dest=ac.createMediaStreamDestination();src.connect(dest);const t=dest.stream.getAudioTracks()[0];if(t)stream.addTrack(t)}catch(e){}
+  try{const AC=window.AudioContext||window.webkitAudioContext;const ac=new AC();try{await ac.resume()}catch(e){}if(ac.state!=='running')throw 0;const src=ac.createMediaElementSource(v);const dest=ac.createMediaStreamDestination();src.connect(dest);const t=dest.stream.getAudioTracks()[0];if(t)stream.addTrack(t)}catch(e){}
   const mt=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
   if(!mt)throw new Error('VID_FAIL');
   const rec=new MediaRecorder(stream,{mimeType:mt,videoBitsPerSecond:2500000});const chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
@@ -145,7 +145,7 @@ async function cartoonVideo(file,level,say){
       (v.requestVideoFrameCallback?v.requestVideoFrameCallback(tick):requestAnimationFrame(tick))};tick()});
   try{v.pause()}catch(e){}
   rec.stop();await stopped;
-  return new Blob(chunks,{type:'video/webm'})}
+  const ob=new Blob(chunks,{type:'video/webm'});if(!ob.size)throw new Error('VID_FAIL');return ob}
 function igSave(){try{db.put('settings',{k:'igimg:'+(S.iPid||'draft'),v:S.ig.map(g=>({prompt:g.prompt,blob:g.blob||null}))})}catch(e){}}
 function igGrid(){return (S.ig||[]).map((g,i)=>{if(!g.blob)return '';if(!g.url)g.url=URL.createObjectURL(g.blob);return `<div class="mt"><span class="lim">${T('Scene ','सीन ')}${i+1}</span><img src="${g.url}" style="width:100%;border-radius:12px;display:block"><button class="btn sec mt" data-act="igdl" data-i="${i}">⬇ ${T('Download','डाउनलोड')}</button></div>`}).join('')}
 function keepIg(){document.querySelectorAll('[data-ig]').forEach(t=>{if(S.ig&&S.ig[+t.dataset.ig]&&S.ig[+t.dataset.ig].prompt!==t.value){S.ig[+t.dataset.ig].prompt=t.value;S.ig[+t.dataset.ig].blob=null;S.ig[+t.dataset.ig].url=null}});if($('isty'))S.iSty=$('isty').value;if($('icc'))S.iChar=$('icc').value;if($('iprov'))S.iProv=$('iprov').value;if($('hit')&&$('hit').value)S.hfTok=$('hit').value;if($('ir'))S.iRatio=$('ir').value;if($('ip'))S.iPid=$('ip').value}
