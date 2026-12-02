@@ -103,6 +103,7 @@ export async function pollImage(prompt,ratio,seed,say){
   for(let a=0;a<4;a++){
     let r;try{r=await fetch(u)}catch(e){throw new Error('IMG_NET')}
     if(r.status===200){const b=await r.blob();if(!/^image\//.test(b.type))throw new Error('IMG_FAIL');return b}
+    if(r.status>=500&&a<3){for(let s=8;s>0;s--){if(say)say(s);await new Promise(o=>setTimeout(o,1000))}continue}
     if(r.status===402||r.status===429){const ra=parseInt(r.headers.get('retry-after')||'45')||45;const wt=Math.min(Math.max(ra,3),60)+1;for(let s=wt;s>0;s--){if(say)say(s);await new Promise(o=>setTimeout(o,1000))}continue}
     throw new Error('IMG_FAIL')}
   throw new Error('IMG_LIMIT')}
