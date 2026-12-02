@@ -1,3 +1,18 @@
+export async function hfClip({prompt,image,seconds,token,onStatus}){
+  const m=await import('https://cdn.jsdelivr.net/npm/@gradio/client/dist/index.min.js');
+  onStatus&&onStatus('connect');
+  const c=await m.Client.connect('Lightricks/ltx-video-distilled',token?{hf_token:token}:{});
+  const common={negative_prompt:'worst quality, inconsistent motion, blurry, jittery, distorted',input_video_filepath:null,height_ui:512,width_ui:704,duration_ui:seconds,ui_frames_to_use:9,seed_ui:42,randomize_seed:true,ui_guidance_scale:1,improve_texture_flag:true};
+  const job=image?c.submit('/image_to_video',{...common,prompt,mode:'image-to-video',input_image_filepath:m.handle_file(image)}):c.submit('/text_to_video',{...common,prompt,mode:'text-to-video',input_image_filepath:null});
+  let out;
+  for await(const ev of job){
+    if(ev.type==='status'){if(ev.stage==='error')throw new Error(ev.message||'error');onStatus&&onStatus(ev.position!=null?'queue '+ev.position:(ev.stage||''))}
+    if(ev.type==='data')out=ev.data;
+  }
+  const v=out&&out[0]&&out[0].video;if(!v)throw new Error('NO_VIDEO');
+  const r=await fetch(v.url);const blob=await r.blob();return {blob,url:URL.createObjectURL(blob)};
+}
+
 // #1 Text to Video (Route A): script scenes -> animated text/image video, made in the browser. No account, no server.
 const PAL=[['#3b1a08','#d9531a'],['#1d1b3a','#7a3fc8'],['#0e2a2f','#1f8a70'],['#3a0d1d','#c2410c'],['#1a1a1a','#b8860b']];
 export function sceneSeconds(t){const w=(t||'').trim().split(/\s+/).filter(Boolean).length;return Math.min(12,Math.max(3,Math.round(w*0.45*10)/10))}
