@@ -83,7 +83,7 @@ export async function hordeImage(prompt,ratio,say){
   let r;try{r=await fetch('https://aihorde.net/api/v2/generate/async',{method:'POST',headers:H,body:JSON.stringify({prompt,params:{width:w,height:h,steps:20,n:1,sampler_name:'k_euler_a',cfg_scale:7},nsfw:false,censor_nsfw:true,r2:true,shared:true,slow_workers:true})})}catch(e){throw new Error('IMG_NET')}
   if(!r.ok)throw new Error('IMG_FAIL');const j=await r.json();if(!j.id)throw new Error('IMG_FAIL');
   const t0=Date.now();
-  while(Date.now()-t0<480000){await new Promise(o=>setTimeout(o,4000));let c;try{c=await (await fetch('https://aihorde.net/api/v2/generate/check/'+j.id)).json()}catch(e){continue}
+  while(Date.now()-t0<1200000){await new Promise(o=>setTimeout(o,4000));let c;try{c=await (await fetch('https://aihorde.net/api/v2/generate/check/'+j.id)).json()}catch(e){continue}
     if(say)say(Math.round((Date.now()-t0)/1000)+' / '+(c.wait_time!=null?c.wait_time:'?'));
     if(c.faulted)throw new Error('IMG_FAIL');
     if(c.done){const s=await (await fetch('https://aihorde.net/api/v2/generate/status/'+j.id)).json();const g=(s.generations||[])[0];if(!g||!g.img||g.censored)throw new Error('IMG_FAIL');const ir=await fetch(g.img);const b=await ir.blob();if(!/^image\//.test(b.type))throw new Error('IMG_FAIL');return b}}
