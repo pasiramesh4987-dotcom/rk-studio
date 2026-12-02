@@ -77,6 +77,15 @@ export async function pdfText(buf){
   const t=out.join('\n\n').replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').trim();
   if(t.replace(/\s/g,'').length>=3)return t;
   return await ocrPdf(doc)}
+export async function pollImage(prompt,ratio,seed,say){
+  const w=ratio==='9:16'?432:768,h=ratio==='9:16'?768:432;
+  const u='https://image.pollinations.ai/prompt/'+encodeURIComponent(prompt)+'?width='+w+'&height='+h+'&seed='+seed+'&model=flux';
+  for(let a=0;a<4;a++){
+    let r;try{r=await fetch(u)}catch(e){throw new Error('IMG_NET')}
+    if(r.status===200){const b=await r.blob();if(!/^image\//.test(b.type))throw new Error('IMG_FAIL');return b}
+    if(r.status===402||r.status===429){const ra=parseInt(r.headers.get('retry-after')||'45')||45;const wt=Math.min(Math.max(ra,3),60)+1;for(let s=wt;s>0;s--){if(say)say(s);await new Promise(o=>setTimeout(o,1000))}continue}
+    throw new Error('IMG_FAIL')}
+  throw new Error('IMG_LIMIT')}
 let tessLoad;
 function loadTess(){if(window.Tesseract)return Promise.resolve();return tessLoad||(tessLoad=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=ok;s.onerror=()=>{tessLoad=null;no(new Error('OCR_LIB'))};document.head.appendChild(s)}))}
 async function ocrPdf(doc){
