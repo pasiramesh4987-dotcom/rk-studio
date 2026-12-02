@@ -158,7 +158,7 @@ async function ondeviceVideo(file,style,say){
     say(T('Downloading the style model (about 4-7 MB)…','स्टाइल मॉडल डाउनलोड हो रहा है (लगभग 4-7 MB)…'));
     const mr=await fetch(MB+fnm);if(!mr.ok)throw new Error('ODV_MODEL');
     const mb=new Uint8Array(await mr.arrayBuffer());
-    try{if(navigator.gpu){sess=await ort.InferenceSession.create(mb,{executionProviders:['webgpu'],graphOptimizationLevel:'all'});dev='GPU'}}catch(e){sess=null}
+    /* CPU (WebAssembly) only: the WebGPU path hung in testing */
     if(!sess)sess=await ort.InferenceSession.create(mb,{executionProviders:['wasm'],graphOptimizationLevel:'all'});
   }catch(e){throw new Error('ODV_LOAD')}
   const v=document.createElement('video');v.muted=true;v.playsInline=true;v.src=URL.createObjectURL(file);
