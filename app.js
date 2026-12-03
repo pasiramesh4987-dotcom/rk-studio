@@ -339,8 +339,8 @@ async function makeAvatar(file,say){
  let res=null,cpuErr=null;
  for(const d of ['GPU','CPU']){try{const sty=await getStyler(d);say(T('Making your digital face...','आपका डिजिटल चेहरा बन रहा है...'));res=sty.stylize(bmp);break}catch(e){_styP[d]=null;if(d=='CPU')cpuErr=e}}
  if(!res){if(cpuErr)throw new Error('T21_LOAD');throw new Error('T21_NOFACE')}
- let src=null;try{src=res.canvas||null}catch(e){}
- if(!src&&res.getAsImageBitmap){try{src=await res.getAsImageBitmap()}catch(e){}}
+ let src=null;if(res.getAsImageBitmap){try{src=await res.getAsImageBitmap()}catch(e){}}
+ if(!src){try{src=res.canvas||null}catch(e){}}
  if(!src)throw new Error('T21_OUT');
  const w=res.width||src.width||256,h=res.height||src.height||256;
  const c=document.createElement('canvas');c.width=w*2;c.height=h*2;const x=c.getContext('2d',{willReadFrequently:true});
