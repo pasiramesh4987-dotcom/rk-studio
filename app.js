@@ -463,6 +463,7 @@ async function motionPhoto(photoFile,videoFile,say){
   const wait=s0+(i+1)*1000/FPS-performance.now();if(wait>0)await new Promise(r=>setTimeout(r,wait))}
  rec.stop();await stp;
  const out=new Blob(ch,{type:'video/webm'});if(!out.size)throw new Error('T17_VID');return out}
+function fitSim(A,B){const n=A.length;let mx1=0,my1=0,mx2=0,my2=0;for(let i=0;i<n;i++){mx1+=A[i].x;my1+=A[i].y;mx2+=B[i].x;my2+=B[i].y}mx1/=n;my1/=n;mx2/=n;my2/=n;let sxx=0,sxy=0,syx=0,syy=0,norm=0;for(let i=0;i<n;i++){const ax=A[i].x-mx1,ay=A[i].y-my1,bx=B[i].x-mx2,by=B[i].y-my2;sxx+=ax*bx;sxy+=ax*by;syx+=ay*bx;syy+=ay*by;norm+=ax*ax+ay*ay}const a=(sxx+syy)/(norm||1),b=(sxy-syx)/(norm||1);return{a,b,c:-b,d:a,e:mx2-(a*mx1-b*my1),f:my2-(b*mx1+a*my1)}}
 function hullPts(pts){const s=[...pts].sort((a,b)=>a.x-b.x||a.y-b.y);const cr=(o,a,b)=>(a.x-o.x)*(b.y-o.y)-(a.y-o.y)*(b.x-o.x);const lo=[],up=[];for(const p of s){while(lo.length>1&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p)}for(let i=s.length-1;i>=0;i--){const p=s[i];while(up.length>1&&cr(up[up.length-2],up[up.length-1],p)<=0)up.pop();up.push(p)}lo.pop();up.pop();return lo.concat(up)}
 async function swapFace(faceFile,targetFile,say){
  let fl=null;try{say(T('Loading the face engine...','चेहरा इंजन लोड हो रहा है…'));fl=await getFace()}catch(e){throw new Error('T62_LOAD')}
@@ -483,9 +484,16 @@ async function swapFace(faceFile,targetFile,say){
  const srcStat=stat(sid);
  const paint=(ox,W,H,TL)=>{
   const tpts=FACE_IDX.map(i=>TL[i]);
+  const ANC=[33,263,1,61,291,152,10];
+  const sim=fitSim(ANC.map(i=>SP[i]),ANC.map(i=>TL[i]));
+  const ap=p=>({x:sim.a*p.x+sim.c*p.y+sim.e,y:sim.b*p.x+sim.d*p.y+sim.f});
+  const sp2=spts.map(ap);
+  const ac=document.createElement('canvas');ac.width=W;ac.height=H;const ax=ac.getContext('2d');
+  ax.setTransform(sim.a,sim.b,sim.c,sim.d,sim.e,sim.f);ax.drawImage(fc,0,0);
+  const tris2=delaunay(sp2);
   const lc=document.createElement('canvas');lc.width=W;lc.height=H;const lx=lc.getContext('2d');
-  for(const t of tris){
-   const S=[spts[t[0]],spts[t[1]],spts[t[2]]],D=[tpts[t[0]],tpts[t[1]],tpts[t[2]]];
+  for(const t of tris2){
+   const S=[sp2[t[0]],sp2[t[1]],sp2[t[2]]],D=[tpts[t[0]],tpts[t[1]],tpts[t[2]]];
    const sa=(S[1].x-S[0].x)*(S[2].y-S[0].y)-(S[2].x-S[0].x)*(S[1].y-S[0].y);
    const da=(D[1].x-D[0].x)*(D[2].y-D[0].y)-(D[2].x-D[0].x)*(D[1].y-D[0].y);
    if(sa*da<=0)continue;
@@ -493,7 +501,7 @@ async function swapFace(faceFile,targetFile,say){
    const cx=(D[0].x+D[1].x+D[2].x)/3,cy=(D[0].y+D[1].y+D[2].y)/3;
    lx.save();lx.beginPath();
    lx.moveTo(cx+(D[0].x-cx)*1.02,cy+(D[0].y-cy)*1.02);lx.lineTo(cx+(D[1].x-cx)*1.02,cy+(D[1].y-cy)*1.02);lx.lineTo(cx+(D[2].x-cx)*1.02,cy+(D[2].y-cy)*1.02);lx.closePath();
-   lx.clip();lx.setTransform(m[0],m[1],m[2],m[3],m[4],m[5]);lx.drawImage(fc,0,0);lx.restore();
+   lx.clip();lx.setTransform(m[0],m[1],m[2],m[3],m[4],m[5]);lx.drawImage(ac,0,0);lx.restore();
   }
   let tx0=1e9,ty0=1e9,tx1=-1e9,ty1=-1e9;for(const p of tpts){tx0=Math.min(tx0,p.x);ty0=Math.min(ty0,p.y);tx1=Math.max(tx1,p.x);ty1=Math.max(ty1,p.y)}
   const bxx=Math.max(0,tx0|0),bxy=Math.max(0,ty0|0),bxw=Math.max(1,Math.min(W-bxx,Math.ceil(tx1-tx0))),bxh=Math.max(1,Math.min(H-bxy,Math.ceil(ty1-ty0)));
@@ -501,7 +509,8 @@ async function swapFace(faceFile,targetFile,say){
    const ld=lx.getImageData(bxx,bxy,bxw,bxh),dd=ld.data;
    for(let i=0;i<dd.length;i+=4){if(!dd[i+3])continue;for(let k=0;k<3;k++){const val=(dd[i+k]-srcStat.m[k])*(tStat.s[k]/srcStat.s[k])+tStat.m[k];dd[i+k]=val<0?0:val>255?255:val}}
    lx.putImageData(ld,bxx,bxy)}catch(e){}
-  const hp=hullPts(tpts);
+  const hp0=hullPts(tpts);let hcx=0,hcy=0;for(const p of hp0){hcx+=p.x;hcy+=p.y}hcx/=hp0.length;hcy/=hp0.length;
+  const hp=hp0.map(p=>({x:hcx+(p.x-hcx)*0.94,y:hcy+(p.y-hcy)*0.94}));
   const mc=document.createElement('canvas');mc.width=W;mc.height=H;const mx2=mc.getContext('2d');
   mx2.fillStyle='#fff';mx2.beginPath();mx2.moveTo(hp[0].x,hp[0].y);for(let i=1;i<hp.length;i++)mx2.lineTo(hp[i].x,hp[i].y);mx2.closePath();mx2.fill();
   const m2=document.createElement('canvas');m2.width=W;m2.height=H;const m2x=m2.getContext('2d');
