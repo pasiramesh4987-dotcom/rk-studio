@@ -345,6 +345,13 @@ function triMat(S,D){
  if(!ax||!ay)return null;
  return[ax[0],ay[0],ax[1],ay[1],ax[2],ay[2]];
 }
+function simInv(M){const s2=M.a*M.a+M.b*M.b;const ia=M.a/s2,ib=-M.b/s2;return {a:ia,b:ib,tx:-(ia*M.tx-ib*M.ty),ty:-(ib*M.tx+ia*M.ty)}}
+function simApp(M,p){return {x:M.a*p.x-M.b*p.y+M.tx,y:M.b*p.x+M.a*p.y+M.ty}}
+function simDamp(M,k){const s=Math.hypot(M.a,M.b),th=Math.atan2(M.b,M.a);
+ const s2=Math.min(1.06,Math.max(0.94,1+(s-1)*k));
+ const th2=Math.min(0.14,Math.max(-0.14,th*k));
+ const tx2=Math.min(14,Math.max(-14,M.tx*k)),ty2=Math.min(14,Math.max(-14,M.ty*k));
+ return {a:s2*Math.cos(th2),b:s2*Math.sin(th2),tx:tx2,ty:ty2}}
 function sim2d(src,dst){
  const n=src.length;let sxm=0,sym=0,dxm=0,dym=0;
  for(let i=0;i<n;i++){sxm+=src[i].x;sym+=src[i].y;dxm+=dst[i].x;dym+=dst[i].y}
@@ -394,7 +401,10 @@ async function motionPhoto(photoFile,videoFile,say){
   const V=seq[i];
   if(V){
    if(!M0){const f=seq.find(s=>s);M0=sim2d(anchors.map(a=>f[FACE_IDX[a]]),anchors.map(a=>pts[a]))}
-   let Vp=FACE_IDX.map(ii=>{const p=V[ii];return {x:M0.a*p.x-M0.b*p.y+M0.tx,y:M0.b*p.x+M0.a*p.y+M0.ty}});
+   let Vp=FACE_IDX.map(ii=>simApp(M0,V[ii]));
+   const G=sim2d(anchors.map(a=>pts[a]),anchors.map(a=>Vp[a]));
+   const Gi=simInv(G),Gd=simDamp(G,0.35);
+   Vp=Vp.map(p=>simApp(Gd,simApp(Gi,p)));
    if(prev)Vp=Vp.map((p,j)=>({x:p.x*0.65+prev[j].x*0.35,y:p.y*0.65+prev[j].y*0.35}));
    prev=Vp;
    for(const t of tris){
