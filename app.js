@@ -611,10 +611,11 @@ async function styleVideo(videoFile,style,say){
    ox.imageSmoothingEnabled=false;ox.drawImage(pc,0,0,W,H);ox.imageSmoothingEnabled=true;
    hx.drawImage(oc,0,0);ox.filter='contrast(1.1) saturate(1.25)';ox.drawImage(hc,0,0);ox.filter='none';
   }else if(style==='sketch'){
-   ox.filter='grayscale(1) contrast(1.15)';ox.drawImage(v,0,0,W,H);ox.filter='none';
-   hx.filter='blur(3px)';hx.drawImage(oc,0,0);hx.filter='none';
+   ox.filter='grayscale(1) contrast(1.2)';ox.drawImage(v,0,0,W,H);ox.filter='none';
+   hx.filter='blur(2px)';hx.drawImage(oc,0,0);hx.filter='none';
    hx.globalCompositeOperation='difference';hx.drawImage(oc,0,0);hx.globalCompositeOperation='source-over';
-   ox.filter='invert(1) brightness(1.18) contrast(1.35) grayscale(1)';ox.drawImage(hc,0,0);ox.filter='none';
+   ox.filter='invert(1) grayscale(1)';ox.drawImage(hc,0,0);ox.filter='none';
+   ox.globalCompositeOperation='multiply';ox.drawImage(oc,0,0);ox.drawImage(oc,0,0);ox.globalCompositeOperation='source-over';
   }else{
    ox.filter=FILT[style]||'none';ox.drawImage(v,0,0,W,H);ox.filter='none';
    if(style==='painting'){pc.width=Math.max(8,W>>2);pc.height=Math.max(8,H>>2);px.drawImage(oc,0,0,pc.width,pc.height);ox.save();ox.globalAlpha=0.5;ox.drawImage(pc,0,0,W,H);ox.restore()}
