@@ -393,12 +393,15 @@ async function motionPhoto(photoFile,videoFile,say){
   ox.drawImage(pcv,0,0);
   const V=seq[i];
   if(V){
-   if(!M0){const f=seq.find(s=>s);M0=sim2d(anchors.map(a=>f[a]),anchors.map(a=>pts[a]))}
-   let Vp=V.map(p=>({x:M0.a*p.x-M0.b*p.y+M0.tx,y:M0.b*p.x+M0.a*p.y+M0.ty}));
+   if(!M0){const f=seq.find(s=>s);M0=sim2d(anchors.map(a=>f[FACE_IDX[a]]),anchors.map(a=>pts[a]))}
+   let Vp=FACE_IDX.map(ii=>{const p=V[ii];return {x:M0.a*p.x-M0.b*p.y+M0.tx,y:M0.b*p.x+M0.a*p.y+M0.ty}});
    if(prev)Vp=Vp.map((p,j)=>({x:p.x*0.65+prev[j].x*0.35,y:p.y*0.65+prev[j].y*0.35}));
    prev=Vp;
    for(const t of tris){
     const S=[pts[t[0]],pts[t[1]],pts[t[2]]],D=[Vp[t[0]],Vp[t[1]],Vp[t[2]]];
+    const sa=(S[1].x-S[0].x)*(S[2].y-S[0].y)-(S[2].x-S[0].x)*(S[1].y-S[0].y);
+    const da=(D[1].x-D[0].x)*(D[2].y-D[0].y)-(D[2].x-D[0].x)*(D[1].y-D[0].y);
+    if(sa*da<=0)continue;
     const m=triMat(S,D);if(!m)continue;
     const cx=(D[0].x+D[1].x+D[2].x)/3,cy=(D[0].y+D[1].y+D[2].y)/3;
     ox.save();ox.beginPath();
