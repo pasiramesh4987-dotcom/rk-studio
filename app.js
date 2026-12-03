@@ -480,8 +480,9 @@ async function swapFace(faceFile,targetFile,say){
  let sx0=1e9,sy0=1e9,sx1=-1e9,sy1=-1e9;for(const p of spts){sx0=Math.min(sx0,p.x);sy0=Math.min(sy0,p.y);sx1=Math.max(sx1,p.x);sy1=Math.max(sy1,p.y)}
  const swx=Math.max(0,sx0|0),swy=Math.max(0,sy0|0),sww=Math.max(1,Math.min(FW-swx,Math.ceil(sx1-sx0))),swh=Math.max(1,Math.min(FH-swy,Math.ceil(sy1-sy0)));
  const sid=fx.getImageData(swx,swy,sww,swh).data;
- const stat=d=>{const m=[0,0,0],s=[0,0,0];let c=0;for(let i=0;i<d.length;i+=16){for(let k=0;k<3;k++)m[k]+=d[i+k];c++}for(let k=0;k<3;k++)m[k]/=c;for(let i=0;i<d.length;i+=16){for(let k=0;k<3;k++)s[k]+=(d[i+k]-m[k])*(d[i+k]-m[k])}for(let k=0;k<3;k++)s[k]=Math.sqrt(s[k]/c)||1;return{m,s}};
- const srcStat=stat(sid);
+ const inPoly=(x,y,pl)=>{let c=false;for(let i=0,j=pl.length-1;i<pl.length;j=i++){const xi=pl[i].x,yi=pl[i].y,xj=pl[j].x,yj=pl[j].y;if(((yi>y)!=(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))c=!c}return c};
+ const stat=(d,w,ox0,oy0,pl)=>{const m=[0,0,0],s=[0,0,0];let c=0;for(let i=0;i<d.length;i+=16){const px=ox0+(i/4)%w,py=oy0+((i/4)/w|0);if(pl&&!inPoly(px,py,pl))continue;for(let k=0;k<3;k++)m[k]+=d[i+k];c++}c=c||1;for(let k=0;k<3;k++)m[k]/=c;for(let i=0;i<d.length;i+=16){const px=ox0+(i/4)%w,py=oy0+((i/4)/w|0);if(pl&&!inPoly(px,py,pl))continue;for(let k=0;k<3;k++)s[k]+=(d[i+k]-m[k])*(d[i+k]-m[k])}for(let k=0;k<3;k++)s[k]=Math.sqrt(s[k]/c)||1;return{m,s}};
+ const srcStat=stat(sid,sww,swx,swy,hullPts(spts));
  const paint=(ox,W,H,TL)=>{
   const tpts=FACE_IDX.map(i=>TL[i]);
   const ANC=[33,263,1,61,291,152,10];
@@ -503,18 +504,19 @@ async function swapFace(faceFile,targetFile,say){
    lx.moveTo(cx+(D[0].x-cx)*1.02,cy+(D[0].y-cy)*1.02);lx.lineTo(cx+(D[1].x-cx)*1.02,cy+(D[1].y-cy)*1.02);lx.lineTo(cx+(D[2].x-cx)*1.02,cy+(D[2].y-cy)*1.02);lx.closePath();
    lx.clip();lx.setTransform(m[0],m[1],m[2],m[3],m[4],m[5]);lx.drawImage(ac,0,0);lx.restore();
   }
+  const hp0=hullPts(tpts);let hcx=0,hcy=0;for(const p of hp0){hcx+=p.x;hcy+=p.y}hcx/=hp0.length;hcy/=hp0.length;
+  const hp=hp0.map(p=>({x:hcx+(p.x-hcx)*0.95,y:hcy+(p.y-hcy)*0.95}));
   let tx0=1e9,ty0=1e9,tx1=-1e9,ty1=-1e9;for(const p of tpts){tx0=Math.min(tx0,p.x);ty0=Math.min(ty0,p.y);tx1=Math.max(tx1,p.x);ty1=Math.max(ty1,p.y)}
+  tx0=Math.max(0,tx0);ty0=Math.max(0,ty0);tx1=Math.min(W,tx1);ty1=Math.min(H,ty1);
   const bxx=Math.max(0,tx0|0),bxy=Math.max(0,ty0|0),bxw=Math.max(1,Math.min(W-bxx,Math.ceil(tx1-tx0))),bxh=Math.max(1,Math.min(H-bxy,Math.ceil(ty1-ty0)));
-  try{const tid=ox.getImageData(bxx,bxy,bxw,bxh).data;const tStat=stat(tid);
+  try{const tid=ox.getImageData(bxx,bxy,bxw,bxh).data;const tStat=stat(tid,bxw,bxx,bxy,hp);
    const ld=lx.getImageData(bxx,bxy,bxw,bxh),dd=ld.data;
    for(let i=0;i<dd.length;i+=4){if(!dd[i+3])continue;for(let k=0;k<3;k++){const val=(dd[i+k]-srcStat.m[k])*(tStat.s[k]/srcStat.s[k])+tStat.m[k];dd[i+k]=val<0?0:val>255?255:val}}
    lx.putImageData(ld,bxx,bxy)}catch(e){}
-  const hp0=hullPts(tpts);let hcx=0,hcy=0;for(const p of hp0){hcx+=p.x;hcy+=p.y}hcx/=hp0.length;hcy/=hp0.length;
-  const hp=hp0.map(p=>({x:hcx+(p.x-hcx)*0.94,y:hcy+(p.y-hcy)*0.94}));
   const mc=document.createElement('canvas');mc.width=W;mc.height=H;const mx2=mc.getContext('2d');
   mx2.fillStyle='#fff';mx2.beginPath();mx2.moveTo(hp[0].x,hp[0].y);for(let i=1;i<hp.length;i++)mx2.lineTo(hp[i].x,hp[i].y);mx2.closePath();mx2.fill();
   const m2=document.createElement('canvas');m2.width=W;m2.height=H;const m2x=m2.getContext('2d');
-  m2x.filter='blur('+Math.max(2,Math.round(W/128))+'px)';m2x.drawImage(mc,0,0);m2x.filter='none';
+  m2x.filter='blur('+Math.min(12,Math.max(8,Math.round(W/100)))+'px)';m2x.drawImage(mc,0,0);m2x.filter='none';
   lx.globalCompositeOperation='destination-in';lx.drawImage(m2,0,0);lx.globalCompositeOperation='source-over';
   ox.drawImage(lc,0,0);
  };
