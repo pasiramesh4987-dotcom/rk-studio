@@ -577,7 +577,7 @@ async function swapFace(faceFile,targetFile,say){
   const wait=s0+(i+1)*1000/FPS-performance.now();if(wait>0)await new Promise(r=>setTimeout(r,wait))}
  v.pause();rec.stop();await stp;
  const out=new Blob(ch,{type:'video/webm'});if(!out.size)throw new Error('T62_VID');return {blob:out,kind:'vid'}}
-function mkJ(L,keep){const mid=(a,b)=>({x:(L[a].x+L[b].x)/2,y:(L[a].y+L[b].y)/2});const neck=mid(11,12),mhip=mid(23,24);const spine={x:(neck.x+mhip.x)/2,y:(neck.y+mhip.y)/2};const ht={x:L[0].x+(L[0].x-neck.x)*0.9,y:L[0].y+(L[0].y-neck.y)*0.9};const all=L.concat([neck,mhip,spine,ht]);return keep?all.filter((p,i)=>i>=33||keep[i]):all}
+function mkJ(L,keep){const mid=(a,b)=>({x:(L[a].x+L[b].x)/2,y:(L[a].y+L[b].y)/2});const k=i=>!keep||keep[i];const all=L.slice();if(k(11)&&k(12)){all.push(mid(11,12));if(k(23)&&k(24)){all.push(mid(23,24));all.push({x:(all[33].x+all[34].x)/2,y:(all[33].y+all[34].y)/2})}if(k(0))all.push({x:L[0].x+(L[0].x-all[33].x)*0.9,y:L[0].y+(L[0].y-all[33].y)*0.9})}return keep?all.filter((p,i)=>i>=33||keep[i]):all}
 async function swapChar(charFile,targetFile,say){
  let pl=null;try{say(T('Loading the body engine...','बदन इंजन लोड हो रहा है…'));pl=await getPose()}catch(e){throw new Error('T63_LOAD')}
  let seg=null;try{seg=await getSeg()}catch(e){throw new Error('T63_LOAD')}
@@ -601,13 +601,14 @@ async function swapChar(charFile,targetFile,say){
  const inPoly=(x,y,pl2)=>{let c=false;for(let i=0,j=pl2.length-1;i<pl2.length;j=i++){const xi=pl2[i].x,yi=pl2[i].y,xj=pl2[j].x,yj=pl2[j].y;if(((yi>y)!=(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))c=!c}return c};
  const stat=(d,w,ox0,oy0,pl2)=>{const m=[0,0,0],s=[0,0,0];let c=0;for(let i=0;i<d.length;i+=16){const px=ox0+(i/4)%w,py=oy0+((i/4)/w|0);if(pl2&&!inPoly(px,py,pl2))continue;if(!d[i+3])continue;for(let k=0;k<3;k++)m[k]+=d[i+k];c++}c=c||1;for(let k=0;k<3;k++)m[k]/=c;for(let i=0;i<d.length;i+=16){const px=ox0+(i/4)%w,py=oy0+((i/4)/w|0);if(pl2&&!inPoly(px,py,pl2))continue;if(!d[i+3])continue;for(let k=0;k<3;k++)s[k]+=(d[i+k]-m[k])*(d[i+k]-m[k])}for(let k=0;k<3;k++)s[k]=Math.sqrt(s[k]/c)||1;return{m,s}};
  const srcStat=stat(sid.data,CW,0,0,hullPts(SJ));
- const paint=(ox,W,H,TJF,tkeep)=>{
-  const ck2=skeep.map((k2,i)=>k2&&((tkeep&&tkeep[i])||i>=33));
-  const SJp=SJF.filter((p,i)=>i>=33||ck2[i]),TJ=TJF.filter((p,i)=>i>=33||ck2[i]);
+ const paint=(ox,W,H,TRAW,tkeep)=>{
+  const ck2=skeep.map((k2,i)=>k2&&(tkeep?tkeep[i]:true));
+  if(!(ck2[11]&&ck2[12]&&ck2[23]&&ck2[24])){if(window.__RKDBG)console.log('RK63 skip: shoulders/hips not clear');return false}
+  const SJp=mkJ(_ssp,ck2),TJ=mkJ(TRAW,ck2);
   if(SJp.length<12){if(window.__RKDBG)console.log('RK63 skip: few joints '+SJp.length);return false}
   const sim=fitSim(SJp,TJ);
   const _sc=Math.hypot(sim.a,sim.b);if(window.__RKDBG)console.log('RK63 paint sc='+_sc.toFixed(2)+' j='+SJp.length);
-  if(_sc>2.8||_sc<0.35)return false;
+  if(_sc>6||_sc<0.05)return false;
   const ap=p=>({x:sim.a*p.x+sim.c*p.y+sim.e,y:sim.b*p.x+sim.d*p.y+sim.f});
   const sp2=SJp.map(ap);
   const ac=document.createElement('canvas');ac.width=W;ac.height=H;const ax=ac.getContext('2d');
@@ -654,7 +655,7 @@ async function swapChar(charFile,targetFile,say){
   if(!res.landmarks||!res.landmarks.length)throw new Error('T63_NOPOSE_TGT');
   say(T('Swapping the character...','कैरेक्टर स्वैप हो रहा है…'));
   const traw=res.landmarks[0];const tkeep=traw.map(q=>(q.visibility==null?1:q.visibility)>0.35);
-  if(!paint(ox,W,H,mkJ(traw.map(q=>({x:q.x*W,y:q.y*H}))),tkeep))throw new Error('T63_POSE_WEAK');
+  if(!paint(ox,W,H,traw.map(q=>({x:q.x*W,y:q.y*H})),tkeep))throw new Error('T63_POSE_WEAK');
   const blob=await new Promise(r=>oc.toBlob(r,'image/png'));
   if(!blob)throw new Error('T63_TGT');
   return {blob,kind:'img'}
@@ -693,7 +694,7 @@ async function swapChar(charFile,targetFile,say){
   if(V){
    if(prev)V=Object.assign(V.map((p,j)=>({x:p.x*0.65+prev[j].x*0.35,y:p.y*0.65+prev[j].y*0.35})),{_keep:V._keep});
    prev=V;
-   paint(ox,W,H,mkJ(V),V._keep);
+   paint(ox,W,H,V,V._keep);
   }
   say(T('Swapping the character… ','कैरेक्टर स्वैप हो रहा है… ')+(i+1)+' / '+n);
   const wait=s0+(i+1)*1000/FPS-performance.now();if(wait>0)await new Promise(r=>setTimeout(r,wait))}
