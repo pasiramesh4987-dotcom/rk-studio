@@ -331,14 +331,14 @@ async function bgVideo(file,mode,color,imgFile,say){
  rec.stop();await stp;
  const out=new Blob(ch,{type:'video/webm'});if(!out.size)throw new Error('T16_VID');return out}
 let _faceP=null;
-let _styP=null;
-function getStyler(){if(!_styP)_styP=(async()=>{const M=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.20/vision_bundle.mjs');const vis=await M.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.20/wasm');const opt=d=>({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_stylizer/blaze_face_stylizer/float32/latest/blaze_face_stylizer.task',delegate:d}});try{return await M.FaceStylizer.createFromOptions(vis,opt('GPU'))}catch(e){return await M.FaceStylizer.createFromOptions(vis,opt('CPU'))}})();return _styP}
+let _styP={};
+function getStyler(d){if(!_styP[d])_styP[d]=(async()=>{const M=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.20/vision_bundle.mjs');const vis=await M.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.20/wasm');return await M.FaceStylizer.createFromOptions(vis,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_stylizer/blaze_face_stylizer/float32/latest/blaze_face_stylizer.task',delegate:d}})})();return _styP[d]}
 async function makeAvatar(file,say){
- let sty=null;try{say(T('Loading the AI avatar engine (first time takes a minute)','AI अवतार इंजन लोड हो रहा है (पहली बार एक मिनट लग सकता है)'));sty=await getStyler()}catch(e){throw new Error('T21_LOAD')}
  let bmp;try{bmp=await createImageBitmap(file)}catch(e){throw new Error('T21_IMG')}
- say(T('Making your digital face...','आपका डिजिटल चेहरा बन रहा है...'));
- const res=sty.stylize(bmp);
- if(!res)throw new Error('T21_NOFACE');
+ say(T('Loading the AI avatar engine (first time takes a minute)','AI अवतार इंजन लोड हो रहा है (पहली बार एक मिनट लग सकता है)'));
+ let res=null,cpuErr=null;
+ for(const d of ['GPU','CPU']){try{const sty=await getStyler(d);say(T('Making your digital face...','आपका डिजिटल चेहरा बन रहा है...'));res=sty.stylize(bmp);break}catch(e){_styP[d]=null;if(d=='CPU')cpuErr=e}}
+ if(!res){if(cpuErr)throw new Error('T21_LOAD');throw new Error('T21_NOFACE')}
  let src=null;try{src=res.canvas||null}catch(e){}
  if(!src&&res.getAsImageBitmap){try{src=await res.getAsImageBitmap()}catch(e){}}
  if(!src)throw new Error('T21_OUT');
