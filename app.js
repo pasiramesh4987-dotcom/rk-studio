@@ -478,9 +478,9 @@ async function swapFace(faceFile,targetFile,say){
  const tris=delaunay(spts);
  let sx0=1e9,sy0=1e9,sx1=-1e9,sy1=-1e9;for(const p of spts){sx0=Math.min(sx0,p.x);sy0=Math.min(sy0,p.y);sx1=Math.max(sx1,p.x);sy1=Math.max(sy1,p.y)}
  const swx=Math.max(0,sx0|0),swy=Math.max(0,sy0|0),sww=Math.max(1,Math.min(FW-swx,Math.ceil(sx1-sx0))),swh=Math.max(1,Math.min(FH-swy,Math.ceil(sy1-sy0)));
- const sid=fx.getImageData(swx,swy,sww,swh).data;let sL=0,sC=0;
- for(let i=0;i<sid.length;i+=16){sL+=(sid[i]+sid[i+1]+sid[i+2])/3;sC++}
- const srcLum=Math.max(20,sL/Math.max(1,sC));
+ const sid=fx.getImageData(swx,swy,sww,swh).data;
+ const stat=d=>{const m=[0,0,0],s=[0,0,0];let c=0;for(let i=0;i<d.length;i+=16){for(let k=0;k<3;k++)m[k]+=d[i+k];c++}for(let k=0;k<3;k++)m[k]/=c;for(let i=0;i<d.length;i+=16){for(let k=0;k<3;k++)s[k]+=(d[i+k]-m[k])*(d[i+k]-m[k])}for(let k=0;k<3;k++)s[k]=Math.sqrt(s[k]/c)||1;return{m,s}};
+ const srcStat=stat(sid);
  const paint=(ox,W,H,TL)=>{
   const tpts=FACE_IDX.map(i=>TL[i]);
   const lc=document.createElement('canvas');lc.width=W;lc.height=H;const lx=lc.getContext('2d');
@@ -497,14 +497,17 @@ async function swapFace(faceFile,targetFile,say){
   }
   let tx0=1e9,ty0=1e9,tx1=-1e9,ty1=-1e9;for(const p of tpts){tx0=Math.min(tx0,p.x);ty0=Math.min(ty0,p.y);tx1=Math.max(tx1,p.x);ty1=Math.max(ty1,p.y)}
   const bxx=Math.max(0,tx0|0),bxy=Math.max(0,ty0|0),bxw=Math.max(1,Math.min(W-bxx,Math.ceil(tx1-tx0))),bxh=Math.max(1,Math.min(H-bxy,Math.ceil(ty1-ty0)));
-  let ratio=1;try{const tid=ox.getImageData(bxx,bxy,bxw,bxh).data;let tL=0,tC=0;for(let i=0;i<tid.length;i+=16){tL+=(tid[i]+tid[i+1]+tid[i+2])/3;tC++}if(tC)ratio=Math.min(1.5,Math.max(0.65,(tL/tC)/srcLum))}catch(e){}
+  try{const tid=ox.getImageData(bxx,bxy,bxw,bxh).data;const tStat=stat(tid);
+   const ld=lx.getImageData(bxx,bxy,bxw,bxh),dd=ld.data;
+   for(let i=0;i<dd.length;i+=4){if(!dd[i+3])continue;for(let k=0;k<3;k++){const val=(dd[i+k]-srcStat.m[k])*(tStat.s[k]/srcStat.s[k])+tStat.m[k];dd[i+k]=val<0?0:val>255?255:val}}
+   lx.putImageData(ld,bxx,bxy)}catch(e){}
   const hp=hullPts(tpts);
   const mc=document.createElement('canvas');mc.width=W;mc.height=H;const mx2=mc.getContext('2d');
   mx2.fillStyle='#fff';mx2.beginPath();mx2.moveTo(hp[0].x,hp[0].y);for(let i=1;i<hp.length;i++)mx2.lineTo(hp[i].x,hp[i].y);mx2.closePath();mx2.fill();
   const m2=document.createElement('canvas');m2.width=W;m2.height=H;const m2x=m2.getContext('2d');
   m2x.filter='blur('+Math.max(2,Math.round(W/128))+'px)';m2x.drawImage(mc,0,0);m2x.filter='none';
   lx.globalCompositeOperation='destination-in';lx.drawImage(m2,0,0);lx.globalCompositeOperation='source-over';
-  ox.save();if(Math.abs(ratio-1)>0.03)ox.filter='brightness('+ratio.toFixed(2)+')';ox.drawImage(lc,0,0);ox.restore();ox.filter='none';
+  ox.drawImage(lc,0,0);
  };
  if(/^image\//.test(targetFile.type)){
   let tbmp;try{tbmp=await createImageBitmap(targetFile)}catch(e){throw new Error('T62_TGT')}
