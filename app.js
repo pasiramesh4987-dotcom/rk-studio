@@ -578,6 +578,34 @@ async function swapFace(faceFile,targetFile,say){
  v.pause();rec.stop();await stp;
  const out=new Blob(ch,{type:'video/webm'});if(!out.size)throw new Error('T62_VID');return {blob:out,kind:'vid'}}
 function mkJ(L,keep){const mid=(a,b)=>({x:(L[a].x+L[b].x)/2,y:(L[a].y+L[b].y)/2});const k=i=>!keep||keep[i];const all=L.slice();if(k(11)&&k(12)){all.push(mid(11,12));if(k(23)&&k(24)){all.push(mid(23,24));all.push({x:(all[33].x+all[34].x)/2,y:(all[33].y+all[34].y)/2});all.push(mid(11,23));all.push(mid(12,24))}if(k(0))all.push({x:L[0].x+(L[0].x-all[33].x)*0.9,y:L[0].y+(L[0].y-all[33].y)*0.9})}return keep?all.filter((p,i)=>i>=33||keep[i]):all}
+async function wanAnim(charFile,targetFile,tok,say){
+ const base='https://hugging-apps-wan2-2-animate.hf.space';
+ const AH=tok?{Authorization:'Bearer '+tok}:{};
+ const shrink=async f=>{const b=await createImageBitmap(f);const k=Math.min(1,640/Math.max(b.width,b.height));const W=Math.max(64,Math.round(b.width*k/2)*2),Hh=Math.max(64,Math.round(b.height*k/2)*2);const c=document.createElement('canvas');c.width=W;c.height=Hh;c.getContext('2d').drawImage(b,0,0,W,Hh);return new Promise(r=>c.toBlob(r,'image/jpeg',0.92))};
+ if(!/^video\//.test(targetFile.type))throw new Error('T63_TGT');
+ const v=document.createElement('video');v.muted=true;v.playsInline=true;v.src=URL.createObjectURL(targetFile);
+ await new Promise((ok,no)=>{v.onloadedmetadata=ok;v.onerror=()=>no(new Error('T63_TGT'))});
+ const secs=Math.max(1,Math.min(5,Math.round(v.duration||2)));
+ const port=(v.videoHeight||0)>=(v.videoWidth||0);const HH=port?640:384,WW=port?384:640;
+ const up=async(bl,nm,ty)=>{const fd=new FormData();fd.append('files',new File([bl],nm,{type:ty}));const r=await fetch(base+'/gradio_api/upload?upload_id='+Math.random().toString(36).slice(2),{method:'POST',headers:AH,body:fd});if(!r.ok)throw new Error('T63_NET');const j=await r.json();if(!j||!j[0])throw new Error('T63_NET');return j[0]};
+ say(T('Sending files to the free AI server...','फ़्री AI सर्वर पर फ़ाइलें जा रही हैं…'));
+ const pb=await shrink(charFile);
+ const pp=await up(pb,'character.jpg','image/jpeg');
+ const vp=await up(targetFile,'drive.mp4',targetFile.type||'video/mp4');
+ const FD=(p,nm,mt)=>({path:p,url:base+'/gradio_api/file='+p,orig_name:nm,mime_type:mt,meta:{_type:'gradio.FileData'}});
+ say(T('In the free AI queue - real AI takes a few minutes...','फ़्री AI कतार में - असली AI को कुछ मिनट लगते हैं…'));
+ const cr=await fetch(base+'/gradio_api/call/animate',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},AH),body:JSON.stringify({data:[FD(pp,'character.jpg','image/jpeg'),FD(vp,'drive.mp4','video/mp4'),'a person',secs,HH,WW,6,42,'人物动作的参考视频']})});
+ if(!cr.ok)throw new Error('T63_NET');
+ const ev=(await cr.json()).event_id;if(!ev)throw new Error('T63_NET');
+ const ctl=new AbortController();const t0=Date.now();const to=setTimeout(()=>ctl.abort(),480000);
+ let tx='';try{const rr=await fetch(base+'/gradio_api/call/animate/'+ev,{headers:AH,signal:ctl.signal});const rd=rr.body.getReader();const dec=new TextDecoder();
+  while(true){const g=await rd.read();if(g.done)break;tx+=dec.decode(g.value,{stream:true});if(/event: (complete|error|close)/.test(tx))break;say(T('In the free AI queue... ','फ़्री AI कतार में… ')+Math.round((Date.now()-t0)/1000)+'s')}
+ }catch(e){}clearTimeout(to);
+ let url=null;for(const line of tx.split('\n')){if(line.indexOf('data:')===0){try{const d=JSON.parse(line.slice(5));const v0=Array.isArray(d)?d[0]:null;const u=v0&&((v0.video&&v0.video.url)||v0.url);if(u)url=u}catch(e){}}}
+ if(!url){if(/exceeded|quota|token|Unauthorized|401/i.test(tx))throw new Error('T63_TOKEN');throw new Error('T63_BUSY')}
+ const ir=await fetch(url,{headers:AH});if(!ir.ok)throw new Error('T63_NET');
+ return {blob:await ir.blob(),kind:'mp4'}
+}
 async function swapChar(charFile,targetFile,say){
  let pl=null;try{say(T('Loading the body engine...','बदन इंजन लोड हो रहा है…'));pl=await getPose()}catch(e){throw new Error('T63_LOAD')}
  let seg=null;try{seg=await getSeg()}catch(e){throw new Error('T63_LOAD')}
