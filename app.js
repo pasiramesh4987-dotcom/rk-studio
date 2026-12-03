@@ -722,7 +722,7 @@ async function vton(personFile,garmentFile,desc,say){
  let tx='';try{const rr=await fetch(base+'/queue/data?session_hash='+sh,{signal:ctl.signal});const rd=rr.body.getReader();const dec=new TextDecoder();
   while(true){const g=await rd.read();if(g.done)break;tx+=dec.decode(g.value,{stream:true});if(/process_completed|process_error|close_stream/.test(tx))break;say(T('Waiting in the free AI queue... ','फ़्री AI कतार में इंतज़ार… ')+Math.round((Date.now()-t0)/1000)+'s')}
  }catch(e){}clearTimeout(to);
- let out=null,err='';for(const line of tx.split('\n')){if(line.indexOf('data:')!==0)continue;try{const d=JSON.parse(line.slice(5));if(d.msg=='process_completed'&&d.output){if(d.output.success&&d.output.data&&d.output.data[0])out=d.output.data[0];else err=String(d.output.error||'')}}catch(e){}}
+ let out=null,err='';for(const line of tx.split('\n')){if(line.indexOf('data:')!==0)continue;try{const d=JSON.parse(line.slice(5));if(d.msg=='process_completed'&&d.output){if(d.output.data&&d.output.data[0])out=d.output.data[0];else err=String(d.output.error||'')}}catch(e){}}
  if(!out){if(/exceeded|quota|token/i.test(err)||/exceeded|quota/i.test(tx))throw new Error('T64_TOKEN');throw new Error('T64_BUSY')}
  const u=out.url||(out.path?base+'/file='+out.path:null);if(!u)throw new Error('T64_BUSY');
  const ir=await fetch(u);if(!ir.ok)throw new Error('T64_NET');
