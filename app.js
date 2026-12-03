@@ -314,7 +314,7 @@ async function bgVideo(file,mode,color,imgFile,say){
  const out=new Blob(ch,{type:'video/webm'});if(!out.size)throw new Error('T16_VID');return out}
 let _faceP=null;
 function getFace(){if(!_faceP)_faceP=(async()=>{const M=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/vision_bundle.mjs');const vis=await M.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm');const opt=d=>({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task',delegate:d},runningMode:'IMAGE',numFaces:1});try{return await M.FaceLandmarker.createFromOptions(vis,opt('GPU'))}catch(e){return await M.FaceLandmarker.createFromOptions(vis,opt('CPU'))}})();return _faceP}
-const FACE_IDX=[...new Set([10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109,61,185,40,39,37,0,267,269,270,409,291,375,321,405,314,17,84,181,91,146,78,191,80,81,82,13,312,311,310,415,308,324,318,402,317,14,87,178,88,95,263,249,390,373,374,380,381,382,362,398,384,385,386,387,388,466,468,469,470,471,472,33,7,163,144,145,153,154,155,133,173,157,158,159,160,161,246,473,474,475,476,477,276,283,282,295,285,300,293,334,296,336,46,53,52,65,55,70,63,105,66,107,1,2,98,327,168,6,197,195,5,4,151,9,50,280,205,425,101,330,118,47])];
+const FACE_IDX=[...new Set([10,338,297,332,284,251,389,356,454,323,361,288,397,365,379,378,400,377,152,148,176,149,150,136,172,58,132,93,234,127,162,21,54,103,67,109,61,185,40,39,37,0,267,269,270,409,291,375,321,405,314,17,84,181,91,146,78,191,80,81,82,13,312,311,310,415,308,324,318,402,317,14,87,178,88,95,263,249,390,373,374,380,381,382,362,398,384,385,386,387,388,466,33,7,163,144,145,153,154,155,133,173,157,158,159,160,161,246,276,283,282,295,285,300,293,334,296,336,46,53,52,65,55,70,63,105,66,107,1,2,98,327,168,6,197,195,5,4,151,9,50,280,205,425,101,330,118,47])];
 const FACE_ANCH=[33,263,1,152,61,291,13,14,10];
 function delaunay(pts){
  const n=pts.length;let minx=1e9,miny=1e9,maxx=-1e9,maxy=-1e9;
@@ -388,13 +388,13 @@ async function motionPhoto(photoFile,videoFile,say){
  const stream=oc.captureStream(FPS);const mt=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
  const rec=new MediaRecorder(stream,{mimeType:mt,videoBitsPerSecond:2500000});const ch=[];rec.ondataavailable=e=>{if(e.data.size)ch.push(e.data)};
  const stp=new Promise(r=>rec.onstop=r);rec.start(250);const s0=performance.now();
- let prev=null;
+ let prev=null,M0=null;
  for(let i=0;i<n;i++){
   ox.drawImage(pcv,0,0);
   const V=seq[i];
   if(V){
-   const M=sim2d(anchors.map(a=>V[a]),anchors.map(a=>pts[a]));
-   let Vp=V.map(p=>({x:M.a*p.x-M.b*p.y+M.tx,y:M.b*p.x+M.a*p.y+M.ty}));
+   if(!M0){const f=seq.find(s=>s);M0=sim2d(anchors.map(a=>f[a]),anchors.map(a=>pts[a]))}
+   let Vp=V.map(p=>({x:M0.a*p.x-M0.b*p.y+M0.tx,y:M0.b*p.x+M0.a*p.y+M0.ty}));
    if(prev)Vp=Vp.map((p,j)=>({x:p.x*0.65+prev[j].x*0.35,y:p.y*0.65+prev[j].y*0.35}));
    prev=Vp;
    for(const t of tris){
