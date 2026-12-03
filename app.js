@@ -493,7 +493,7 @@ async function swapFace(faceFile,targetFile,say){
   const sp2=spts.map(ap);
   const ac=document.createElement('canvas');ac.width=W;ac.height=H;const ax=ac.getContext('2d');
   ax.setTransform(sim.a,sim.b,sim.c,sim.d,sim.e,sim.f);ax.drawImage(fc,0,0);
-  const tris2=delaunay(sp2);
+  const _ids=[...Array(33).keys()].filter(i=>ck2[i]);for(let i=33;_ids.length<SJp.length;i++)_ids.push(i);const _TORS=new Set([11,12,23,24,33,34,35]);const tris2=delaunay(sp2);
   const lc=document.createElement('canvas');lc.width=W;lc.height=H;const lx=lc.getContext('2d');
   for(const t of tris2){
    const S=[sp2[t[0]],sp2[t[1]],sp2[t[2]]],D=[tpts[t[0]],tpts[t[1]],tpts[t[2]]];
@@ -624,7 +624,7 @@ async function swapChar(charFile,targetFile,say){
    const a00=m[0]*m[0]+m[1]*m[1],a01=m[0]*m[2]+m[1]*m[3],a11=m[2]*m[2]+m[3]*m[3];
    const tr2=a00+a11,dt2=a00*a11-a01*a01,dc2=Math.sqrt(Math.max(0,tr2*tr2/4-dt2));
    const sv1=Math.sqrt(Math.max(1e-9,tr2/2+dc2)),sv2=Math.sqrt(Math.max(1e-9,tr2/2-dc2));
-   if(sv1/sv2>2.2||sv1>2.5){const fs=fitSim(S,D);if(fs){const _ss=Math.hypot(fs.a,fs.b);if(_ss>0.3&&_ss<3)m=[fs.a,fs.b,fs.c,fs.d,fs.e,fs.f]}}
+   const _tor=[t[0],t[1],t[2]].every(v=>_TORS.has(_ids[v]));if((_tor?(sv1/sv2>4.5||sv1>5):(sv1/sv2>3.0||sv1>3.5))){const fs=fitSim(S,D);if(fs){const _ss=Math.hypot(fs.a,fs.b);if(_ss>0.3&&_ss<3)m=[fs.a,fs.b,fs.c,fs.d,fs.e,fs.f]}}
    const ccx=(D[0].x+D[1].x+D[2].x)/3,ccy=(D[0].y+D[1].y+D[2].y)/3;
    lx.save();lx.beginPath();
    lx.moveTo(ccx+(D[0].x-ccx)*1.02,ccy+(D[0].y-ccy)*1.02);lx.lineTo(ccx+(D[1].x-ccx)*1.02,ccy+(D[1].y-ccy)*1.02);lx.lineTo(ccx+(D[2].x-ccx)*1.02,ccy+(D[2].y-ccy)*1.02);lx.closePath();
