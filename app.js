@@ -708,52 +708,25 @@ async function swapChar(charFile,targetFile,say){
 async function vton(personFile,garmentFile,desc,say){
  const base='https://yisol-idm-vton.hf.space';
  const shrink=async f=>{const b=await createImageBitmap(f);const k=Math.min(1,768/Math.max(b.width,b.height));const W=Math.max(64,Math.round(b.width*k/2)*2),H=Math.max(64,Math.round(b.height*k/2)*2);const c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d').drawImage(b,0,0,W,H);return new Promise(r=>c.toBlob(r,'image/jpeg',0.92))};
- const up=async(bl,nm)=>{const fd=new FormData();fd.append('files',new File([bl],nm,{type:'image/jpeg'}));const r=await fetch(base+'/gradio_api/upload?upload_id='+Math.random().toString(36).slice(2),{method:'POST',body:fd});if(!r.ok)throw new Error('T64_NET');const j=await r.json();if(!j||!j[0])throw new Error('T64_NET');return j[0]};
+ const up=async(bl,nm)=>{const fd=new FormData();fd.append('files',new File([bl],nm,{type:'image/jpeg'}));const r=await fetch(base+'/upload?upload_id='+Math.random().toString(36).slice(2),{method:'POST',body:fd});if(!r.ok)throw new Error('T64_NET');const j=await r.json();if(!j||!j[0])throw new Error('T64_NET');return j[0]};
  say(T('Sending photos to the free AI try-on server...','फ़्री AI ट्राय-ऑन सर्वर पर तस्वीरें जा रही हैं…'));
  const pb=await shrink(personFile),gb=await shrink(garmentFile);
  const pp=await up(pb,'person.jpg'),gp=await up(gb,'garment.jpg');
- const FD=(p,nm)=>({path:p,url:base+'/gradio_api/file='+p,orig_name:nm,mime_type:'image/jpeg',meta:{_type:'gradio.FileData'}});
+ const FD=(p)=>({path:p,meta:{_type:'gradio.FileData'}});
+ const sh=Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
  say(T('Waiting in the free AI queue (1-3 min)...','फ़्री AI कतार में इंतज़ार (1-3 मिनट)…'));
- const cr=await fetch(base+'/gradio_api/call/tryon',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:[{background:FD(pp,'person.jpg'),layers:[],composite:null},FD(gp,'garment.jpg'),desc||'kurta',true,true,30,42]})});
+ const cr=await fetch(base+'/queue/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:[{background:FD(pp),layers:[],composite:null},FD(gp),desc||'kurta',true,true,30,42],fn_index:2,session_hash:sh})});
  if(!cr.ok)throw new Error('T64_NET');
  const ev=(await cr.json()).event_id;if(!ev)throw new Error('T64_NET');
- const ctl=new AbortController();const t0=Date.now();const to=setTimeout(()=>ctl.abort(),240000);
- let tx='';try{const rr=await fetch(base+'/gradio_api/call/tryon/'+ev,{signal:ctl.signal});const rd=rr.body.getReader();const dec=new TextDecoder();
-  while(true){const g=await rd.read();if(g.done)break;tx+=dec.decode(g.value,{stream:true});if(/event: (complete|error|close)/.test(tx))break;say(T('Waiting in the free AI queue... ','फ़्री AI कतार में इंतज़ार… ')+Math.round((Date.now()-t0)/1000)+'s')}
+ const ctl=new AbortController();const t0=Date.now();const to=setTimeout(()=>ctl.abort(),300000);
+ let tx='';try{const rr=await fetch(base+'/queue/data?session_hash='+sh,{signal:ctl.signal});const rd=rr.body.getReader();const dec=new TextDecoder();
+  while(true){const g=await rd.read();if(g.done)break;tx+=dec.decode(g.value,{stream:true});if(/process_completed|process_error|close_stream/.test(tx))break;say(T('Waiting in the free AI queue... ','फ़्री AI कतार में इंतज़ार… ')+Math.round((Date.now()-t0)/1000)+'s')}
  }catch(e){}clearTimeout(to);
- let out=null;for(const line of tx.split('\n')){if(line.indexOf('data:')===0){try{const d=JSON.parse(line.slice(5));if(Array.isArray(d)&&d[0]&&d[0].url)out=d[0]}catch(e){}}}
- if(/event: error/.test(tx)&&!out)throw new Error('T64_BUSY');
- if(!out)throw new Error('T64_BUSY');
- const ir=await fetch(out.url);if(!ir.ok)throw new Error('T64_NET');
+ let out=null,err='';for(const line of tx.split('\n')){if(line.indexOf('data:')!==0)continue;try{const d=JSON.parse(line.slice(5));if(d.msg=='process_completed'&&d.output){if(d.output.success&&d.output.data&&d.output.data[0])out=d.output.data[0];else err=String(d.output.error||'')}}catch(e){}}
+ if(!out){if(/exceeded|quota|token/i.test(err)||/exceeded|quota/i.test(tx))throw new Error('T64_TOKEN');throw new Error('T64_BUSY')}
+ const u=out.url||(out.path?base+'/file='+out.path:null);if(!u)throw new Error('T64_BUSY');
+ const ir=await fetch(u);if(!ir.ok)throw new Error('T64_NET');
  return {blob:await ir.blob(),kind:'img'}
-}
-async function wanAnim(charFile,targetFile,tok,say){
- const base='https://hugging-apps-wan2-2-animate.hf.space';
- const AH=tok?{Authorization:'Bearer '+tok}:{};
- const shrink=async f=>{const b=await createImageBitmap(f);const k=Math.min(1,640/Math.max(b.width,b.height));const W=Math.max(64,Math.round(b.width*k/2)*2),Hh=Math.max(64,Math.round(b.height*k/2)*2);const c=document.createElement('canvas');c.width=W;c.height=Hh;c.getContext('2d').drawImage(b,0,0,W,Hh);return new Promise(r=>c.toBlob(r,'image/jpeg',0.92))};
- if(!/^video\//.test(targetFile.type))throw new Error('T63_TGT');
- const v=document.createElement('video');v.muted=true;v.playsInline=true;v.src=URL.createObjectURL(targetFile);
- await new Promise((ok,no)=>{v.onloadedmetadata=ok;v.onerror=()=>no(new Error('T63_TGT'))});
- const secs=Math.max(1,Math.min(5,Math.round(v.duration||2)));
- const port=(v.videoHeight||0)>=(v.videoWidth||0);const HH=port?640:384,WW=port?384:640;
- const up=async(bl,nm,ty)=>{const fd=new FormData();fd.append('files',new File([bl],nm,{type:ty}));const r=await fetch(base+'/gradio_api/upload?upload_id='+Math.random().toString(36).slice(2),{method:'POST',headers:AH,body:fd});if(!r.ok)throw new Error('T63_NET');const j=await r.json();if(!j||!j[0])throw new Error('T63_NET');return j[0]};
- say(T('Sending files to the free AI server...','फ़्री AI सर्वर पर फ़ाइलें जा रही हैं…'));
- const pb=await shrink(charFile);
- const pp=await up(pb,'character.jpg','image/jpeg');
- const vp=await up(targetFile,'drive.mp4',targetFile.type||'video/mp4');
- const FD=(p,nm,mt)=>({path:p,url:base+'/gradio_api/file='+p,orig_name:nm,mime_type:mt,meta:{_type:'gradio.FileData'}});
- say(T('In the free AI queue - real AI takes a few minutes...','फ़्री AI कतार में - असली AI को कुछ मिनट लगते हैं…'));
- const cr=await fetch(base+'/gradio_api/call/animate',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},AH),body:JSON.stringify({data:[FD(pp,'character.jpg','image/jpeg'),FD(vp,'drive.mp4','video/mp4'),'a person',secs,HH,WW,6,42,'人物动作的参考视频']})});
- if(!cr.ok)throw new Error('T63_NET');
- const ev=(await cr.json()).event_id;if(!ev)throw new Error('T63_NET');
- const ctl=new AbortController();const t0=Date.now();const to=setTimeout(()=>ctl.abort(),480000);
- let tx='';try{const rr=await fetch(base+'/gradio_api/call/animate/'+ev,{headers:AH,signal:ctl.signal});const rd=rr.body.getReader();const dec=new TextDecoder();
-  while(true){const g=await rd.read();if(g.done)break;tx+=dec.decode(g.value,{stream:true});if(/event: (complete|error|close)/.test(tx))break;say(T('In the free AI queue... ','फ़्री AI कतार में… ')+Math.round((Date.now()-t0)/1000)+'s')}
- }catch(e){}clearTimeout(to);
- let url=null;for(const line of tx.split('\n')){if(line.indexOf('data:')===0){try{const d=JSON.parse(line.slice(5));const v0=Array.isArray(d)?d[0]:null;const u=v0&&((v0.video&&v0.video.url)||v0.url);if(u)url=u}catch(e){}}}
- if(!url){if(/exceeded|quota|token|Unauthorized|401/i.test(tx))throw new Error('T63_TOKEN');throw new Error('T63_BUSY')}
- const ir=await fetch(url,{headers:AH});if(!ir.ok)throw new Error('T63_NET');
- return {blob:await ir.blob(),kind:'mp4'}
 }
 const LIP_UP=[13,0,37,39,40,185,267,269,270,409,82,81,80,191,312,311,310,415];
 const LIP_DN=[14,17,84,181,91,87,178,95,88,314,405,321,375,317,402,318,324];
@@ -1125,7 +1098,7 @@ async t15make(){if(S.t15busy){toast(T('Already working','काम चल रह
    if(S.t64)URL.revokeObjectURL(S.t64.url);
    S.t64={blob:r.blob,url:URL.createObjectURL(r.blob),kind:r.kind};
    const rr=$('t64res');if(rr)rr.innerHTML=`<img src="${S.t64.url}" style="width:100%;border-radius:12px"><button class="btn sec mt" data-act="t64dl">⬇️ ${T('Download','डाउनलोड')}</button>`;st(T('Done.','पूरा।'))}
-  catch(e){st(e&&e.message=='T64_BUSY'?T('The free AI queue is busy right now. Try again in a few minutes.','फ़्री AI कतार अभी व्यस्त है। कुछ मिनट बाद फिर कोशिश करें।'):T('Could not reach the free try-on server. Check internet and try again.','फ़्री ट्राय-ऑन सर्वर नहीं मिला। इंटरनेट जाँचकर फिर कोशिश करें।'))}
+  catch(e){st(e&&e.message=='T64_TOKEN'?T('The free AI daily quota is over - it resets in some hours, or a free Hugging Face token gives more quota. Try again later.','फ्री AI की रोज़ की सीमा खत्म - कुछ घंटों में रीसेट होगी, या फ्री Hugging Face टोकन से ज़्यादा सीमा मिलती है। बाद में कोशिश करें।'):e&&e.message=='T64_BUSY'?T('The free AI queue is busy right now. Try again in a few minutes.','फ़्री AI कतार अभी व्यस्त है। कुछ मिनट बाद फिर कोशिश करें।'):T('Could not reach the free try-on server. Check internet and try again.','फ़्री ट्राय-ऑन सर्वर नहीं मिला। इंटरनेट जाँचकर फिर कोशिश करें।'))}
   finally{S.t64busy=false}},
  t64dl(){if(!S.t64)return;const a=document.createElement('a');a.href=S.t64.url;a.download='rk_outfit.png';document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),500)},
 
