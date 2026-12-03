@@ -493,7 +493,7 @@ async function swapFace(faceFile,targetFile,say){
   const sp2=spts.map(ap);
   const ac=document.createElement('canvas');ac.width=W;ac.height=H;const ax=ac.getContext('2d');
   ax.setTransform(sim.a,sim.b,sim.c,sim.d,sim.e,sim.f);ax.drawImage(fc,0,0);
-  const _ids=[...Array(33).keys()].filter(i=>ck2[i]);for(let i=33;_ids.length<SJp.length;i++)_ids.push(i);const _TORS=new Set([11,12,23,24,33,34,35]);const tris2=delaunay(sp2);
+  const tris2=delaunay(sp2);
   const lc=document.createElement('canvas');lc.width=W;lc.height=H;const lx=lc.getContext('2d');
   for(const t of tris2){
    const S=[sp2[t[0]],sp2[t[1]],sp2[t[2]]],D=[tpts[t[0]],tpts[t[1]],tpts[t[2]]];
@@ -613,7 +613,7 @@ async function swapChar(charFile,targetFile,say){
   const sp2=SJp.map(ap);
   const ac=document.createElement('canvas');ac.width=W;ac.height=H;const ax=ac.getContext('2d');
   ax.setTransform(sim.a,sim.b,sim.c,sim.d,sim.e,sim.f);ax.drawImage(cc,0,0);
-  const tris2=delaunay(sp2);
+  const _ids=[...Array(33).keys()].filter(i=>ck2[i]);for(let i=33;_ids.length<SJp.length;i++)_ids.push(i);const _TORS=new Set([11,12,23,24,33,34,35]);const tris2=delaunay(sp2);
   const lc=document.createElement('canvas');lc.width=W;lc.height=H;const lx=lc.getContext('2d');
   for(const t of tris2){
    const S=[sp2[t[0]],sp2[t[1]],sp2[t[2]]],D=[TJ[t[0]],TJ[t[1]],TJ[t[2]]];
