@@ -590,7 +590,7 @@ async function swapChar(charFile,targetFile,say){
  if(!rp.landmarks||!rp.landmarks.length)throw new Error('T63_NOPOSE_SRC');
  const sraw=rp.landmarks[0];
  const skeep=sraw.map(q=>(q.visibility==null?1:q.visibility)>0.4);
- const SJ=mkJ(sraw.map(q=>({x:q.x*CW,y:q.y*CH})),skeep);
+ const _ssp=sraw.map(q=>({x:q.x*CW,y:q.y*CH}));const SJF=mkJ(_ssp);const SJ=mkJ(_ssp,skeep);
  let sres;try{sres=seg.segment(cc)}catch(e){throw new Error('T63_RUN')}
  const scms=sres.confidenceMasks||[];const scm=scms.length>1?scms[1]:scms[0];
  if(!scm)throw new Error('T63_RUN');
@@ -601,10 +601,15 @@ async function swapChar(charFile,targetFile,say){
  const inPoly=(x,y,pl2)=>{let c=false;for(let i=0,j=pl2.length-1;i<pl2.length;j=i++){const xi=pl2[i].x,yi=pl2[i].y,xj=pl2[j].x,yj=pl2[j].y;if(((yi>y)!=(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))c=!c}return c};
  const stat=(d,w,ox0,oy0,pl2)=>{const m=[0,0,0],s=[0,0,0];let c=0;for(let i=0;i<d.length;i+=16){const px=ox0+(i/4)%w,py=oy0+((i/4)/w|0);if(pl2&&!inPoly(px,py,pl2))continue;if(!d[i+3])continue;for(let k=0;k<3;k++)m[k]+=d[i+k];c++}c=c||1;for(let k=0;k<3;k++)m[k]/=c;for(let i=0;i<d.length;i+=16){const px=ox0+(i/4)%w,py=oy0+((i/4)/w|0);if(pl2&&!inPoly(px,py,pl2))continue;if(!d[i+3])continue;for(let k=0;k<3;k++)s[k]+=(d[i+k]-m[k])*(d[i+k]-m[k])}for(let k=0;k<3;k++)s[k]=Math.sqrt(s[k]/c)||1;return{m,s}};
  const srcStat=stat(sid.data,CW,0,0,hullPts(SJ));
- const paint=(ox,W,H,TJ)=>{
-  const sim=fitSim(SJ,TJ);
+ const paint=(ox,W,H,TJF,tkeep)=>{
+  const ck2=skeep.map((k2,i)=>k2&&((tkeep&&tkeep[i])||i>=33));
+  const SJp=SJF.filter((p,i)=>i>=33||ck2[i]),TJ=TJF.filter((p,i)=>i>=33||ck2[i]);
+  if(SJp.length<12){if(window.__RKDBG)console.log('RK63 skip: few joints '+SJp.length);return false}
+  const sim=fitSim(SJp,TJ);
+  const _sc=Math.hypot(sim.a,sim.b);if(window.__RKDBG)console.log('RK63 paint sc='+_sc.toFixed(2)+' j='+SJp.length);
+  if(_sc>2.8||_sc<0.35)return false;
   const ap=p=>({x:sim.a*p.x+sim.c*p.y+sim.e,y:sim.b*p.x+sim.d*p.y+sim.f});
-  const sp2=SJ.map(ap);
+  const sp2=SJp.map(ap);
   const ac=document.createElement('canvas');ac.width=W;ac.height=H;const ax=ac.getContext('2d');
   ax.setTransform(sim.a,sim.b,sim.c,sim.d,sim.e,sim.f);ax.drawImage(cc,0,0);
   const tris2=delaunay(sp2);
@@ -627,7 +632,8 @@ async function swapChar(charFile,targetFile,say){
   const bxx=Math.max(0,tx0|0),bxy=Math.max(0,ty0|0),bxw=Math.max(1,Math.min(W-bxx,Math.ceil(tx1-tx0))),bxh=Math.max(1,Math.min(H-bxy,Math.ceil(ty1-ty0)));
   try{const tid=ox.getImageData(bxx,bxy,bxw,bxh).data;const tStat=stat(tid,bxw,bxx,bxy,hp);
    const ld=lx.getImageData(bxx,bxy,bxw,bxh),dd=ld.data;
-   for(let i=0;i<dd.length;i+=4){if(!dd[i+3])continue;for(let k=0;k<3;k++){const rr=Math.min(1.6,Math.max(0.65,tStat.s[k]/srcStat.s[k]));const val=(dd[i+k]-srcStat.m[k])*rr*0.6+(dd[i+k])*0.4+(tStat.m[k]-srcStat.m[k]*rr)*0.6;dd[i+k]=val<0?0:val>255?255:val}}
+   const gg=[],sh=[];for(let k=0;k<3;k++){gg[k]=Math.min(1.18,Math.max(0.85,tStat.s[k]/srcStat.s[k]));sh[k]=Math.min(35,Math.max(-35,(tStat.m[k]-srcStat.m[k]*gg[k])*0.45))}
+   for(let i=0;i<dd.length;i+=4){if(!dd[i+3])continue;for(let k=0;k<3;k++){const val=dd[i+k]*gg[k]+srcStat.m[k]*(1-gg[k])+sh[k];dd[i+k]=val<0?0:val>255?255:val}}
    lx.putImageData(ld,bxx,bxy)}catch(e){}
   const mc=document.createElement('canvas');mc.width=W;mc.height=H;const mx2=mc.getContext('2d');
   mx2.fillStyle='#fff';mx2.beginPath();mx2.moveTo(hp[0].x,hp[0].y);for(let i=1;i<hp.length;i++)mx2.lineTo(hp[i].x,hp[i].y);mx2.closePath();mx2.fill();
@@ -635,6 +641,7 @@ async function swapChar(charFile,targetFile,say){
   m2x.filter='blur('+Math.min(12,Math.max(8,Math.round(W/100)))+'px)';m2x.drawImage(mc,0,0);m2x.filter='none';
   lx.globalCompositeOperation='destination-in';lx.drawImage(m2,0,0);lx.globalCompositeOperation='source-over';
   ox.drawImage(lc,0,0);
+  return true
  };
  if(/^image\//.test(targetFile.type)){
   let tbmp;try{tbmp=await createImageBitmap(targetFile)}catch(e){throw new Error('T63_TGT')}
@@ -646,7 +653,8 @@ async function swapChar(charFile,targetFile,say){
   const res=pl.detect(oc);
   if(!res.landmarks||!res.landmarks.length)throw new Error('T63_NOPOSE_TGT');
   say(T('Swapping the character...','कैरेक्टर स्वैप हो रहा है…'));
-  paint(ox,W,H,mkJ(res.landmarks[0].map(q=>({x:q.x*W,y:q.y*H})),skeep));
+  const traw=res.landmarks[0];const tkeep=traw.map(q=>(q.visibility==null?1:q.visibility)>0.35);
+  if(!paint(ox,W,H,mkJ(traw.map(q=>({x:q.x*W,y:q.y*H}))),tkeep))throw new Error('T63_POSE_WEAK');
   const blob=await new Promise(r=>oc.toBlob(r,'image/png'));
   if(!blob)throw new Error('T63_TGT');
   return {blob,kind:'img'}
@@ -662,8 +670,8 @@ async function swapChar(charFile,targetFile,say){
   await new Promise(r=>{v.onseeked=r;setTimeout(r,2500)});
   sx.drawImage(v,0,0,W,H);
   let L=null;try{const res=pl.detect(scv);if(res.landmarks&&res.landmarks.length)L=res.landmarks[0]}catch(e){}
-  if(L){last=L.map(q=>({x:q.x*W,y:q.y*H}));det++}
-  seq.push(last?last.map(p=>({x:p.x,y:p.y})):null);
+  if(L){const kp=L.map(q=>(q.visibility==null?1:q.visibility)>0.35);last=L.map(q=>({x:q.x*W,y:q.y*H}));last._keep=kp;det++}
+  seq.push(last?Object.assign(last.map(p=>({x:p.x,y:p.y})),{_keep:last._keep}):null);
   const el=(Date.now()-t0)/1000;say(T('Reading the person, frame ','इंसान पढ़ रहे हैं, फ़्रेम ')+(i+1)+' / '+n+' ('+((i+1)/el).toFixed(1)+' '+T('frames/s','फ़्रेम/सेकंड')+')')}
  if(!det)throw new Error('T63_NOPOSE_TGT');
  say(T('Packing the video...','वीडियो बन रहा है…'));
@@ -683,9 +691,9 @@ async function swapChar(charFile,targetFile,say){
   ox.drawImage(v,0,0,W,H);
   let V=seq[i];
   if(V){
-   if(prev)V=V.map((p,j)=>({x:p.x*0.65+prev[j].x*0.35,y:p.y*0.65+prev[j].y*0.35}));
+   if(prev)V=Object.assign(V.map((p,j)=>({x:p.x*0.65+prev[j].x*0.35,y:p.y*0.65+prev[j].y*0.35})),{_keep:V._keep});
    prev=V;
-   paint(ox,W,H,mkJ(V,skeep));
+   paint(ox,W,H,mkJ(V),V._keep);
   }
   say(T('Swapping the character… ','कैरेक्टर स्वैप हो रहा है… ')+(i+1)+' / '+n);
   const wait=s0+(i+1)*1000/FPS-performance.now();if(wait>0)await new Promise(r=>setTimeout(r,wait))}
@@ -1050,7 +1058,7 @@ async t15make(){if(S.t15busy){toast(T('Already working','काम चल रह
    if(S.t63)URL.revokeObjectURL(S.t63.url);
    S.t63={blob:r.blob,url:URL.createObjectURL(r.blob),kind:r.kind};
    const rr=$('t63res');if(rr)rr.innerHTML=(r.kind=='img'?`<img src="${S.t63.url}" style="width:100%;border-radius:12px">`:`<video src="${S.t63.url}" controls playsinline style="width:100%;border-radius:12px"></video>`)+`<button class="btn sec mt" data-act="t63dl">⬇️ ${T('Download','डाउनलोड')}</button>`;st(T('Done.','पूरा।'))}
-  catch(e){st(e&&e.message=='T63_NOPOSE_SRC'?T('No person found in the character photo. Use a clear full-body photo of one person.','कैरेक्टर तस्वीर में इंसान नहीं मिला। एक इंसान की साफ़ फुल-बॉडी तस्वीर डालें।'):e&&e.message=='T63_NOPOSE_TGT'?T('No person found in the target. Use one clear standing person.','टारगेट में इंसान नहीं मिला। एक साफ़ खड़े इंसान वाली वीडियो/फ़ोटो डालें।'):T('Could not read those files. Try others.','फ़ाइलें नहीं खुल पाईं। दूसरी फ़ाइलें आज़माएँ।'))}
+  catch(e){st(e&&e.message=='T63_NOPOSE_SRC'?T('No person found in the character photo. Use a clear full-body photo of one person.','कैरेक्टर तस्वीर में इंसान नहीं मिला। एक इंसान की साफ़ फुल-बॉडी तस्वीर डालें।'):e&&e.message=='T63_NOPOSE_TGT'?T('No person found in the target. Use one clear standing person.','टारगेट में इंसान नहीं मिला। एक साफ़ खड़े इंसान वाली वीडियो/फ़ोटो डालें।'):e&&e.message=='T63_POSE_WEAK'?T('The person in the target is not clear enough. A clear front-facing standing person works best - try another target.','टारगेट में इंसान साफ़ नहीं दिख रहा। साफ़ सामने से खड़ा इंसान सबसे अच्छा रहता है - दूसरी टारगेट फ़ाइल आज़माएँ।'):T('Could not read those files. Try others.','फ़ाइलें नहीं खुल पाईं। दूसरी फ़ाइलें आज़माएँ।'))}
   finally{S.t63busy=false}},
  t63dl(){if(!S.t63)return;const a=document.createElement('a');a.href=S.t63.url;a.download=S.t63.kind=='img'?'rk_charswap.png':'rk_charswap.webm';document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),500)},
 
