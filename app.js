@@ -627,7 +627,7 @@ async function swapChar(charFile,targetFile,say){
   const bxx=Math.max(0,tx0|0),bxy=Math.max(0,ty0|0),bxw=Math.max(1,Math.min(W-bxx,Math.ceil(tx1-tx0))),bxh=Math.max(1,Math.min(H-bxy,Math.ceil(ty1-ty0)));
   try{const tid=ox.getImageData(bxx,bxy,bxw,bxh).data;const tStat=stat(tid,bxw,bxx,bxy,hp);
    const ld=lx.getImageData(bxx,bxy,bxw,bxh),dd=ld.data;
-   for(let i=0;i<dd.length;i+=4){if(!dd[i+3])continue;for(let k=0;k<3;k++){const val=(dd[i+k]-srcStat.m[k])*(tStat.s[k]/srcStat.s[k])+tStat.m[k];dd[i+k]=val<0?0:val>255?255:val}}
+   for(let i=0;i<dd.length;i+=4){if(!dd[i+3])continue;for(let k=0;k<3;k++){const rr=Math.min(1.6,Math.max(0.65,tStat.s[k]/srcStat.s[k]));const val=(dd[i+k]-srcStat.m[k])*rr*0.6+(dd[i+k])*0.4+(tStat.m[k]-srcStat.m[k]*rr)*0.6;dd[i+k]=val<0?0:val>255?255:val}}
    lx.putImageData(ld,bxx,bxy)}catch(e){}
   const mc=document.createElement('canvas');mc.width=W;mc.height=H;const mx2=mc.getContext('2d');
   mx2.fillStyle='#fff';mx2.beginPath();mx2.moveTo(hp[0].x,hp[0].y);for(let i=1;i<hp.length;i++)mx2.lineTo(hp[i].x,hp[i].y);mx2.closePath();mx2.fill();
